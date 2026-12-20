@@ -1,0 +1,18 @@
+item,unit,design_price_appendix_c,verified_price,match,source,source_published
+EC2 m5.large Linux on-demand us-east-1,per hour,0.096,0.096,yes,b0.p.awsstatic.com meteredUnitMaps ec2-ondemand-without-sec-sel (AWS pricing page data),2026-12-19
+EC2 m5.xlarge,per hour,0.192,0.192,yes,same,2026-12-19
+EC2 m5.2xlarge,per hour,0.384,0.384,yes,same,2026-12-19
+EC2 m5.4xlarge,per hour,0.768,0.768,yes,same,2026-12-19
+RDS PostgreSQL db.t3.medium Single-AZ,per hour,0.072,0.072,yes,meteredUnitMaps rds-postgresql-ondemand,2026-12-18
+RDS PostgreSQL db.m5.large Single-AZ,per hour,0.178,0.178,yes,same,2026-12-18
+RDS PostgreSQL db.m5.large Multi-AZ,per hour,0.356,0.356,yes,same,2026-12-18
+RDS PostgreSQL db.m5.xlarge Multi-AZ,per hour,0.712,0.712,yes,same,2026-12-18
+RDS gp3 storage Single-AZ,per GB-month,0.115,0.115,yes,same,2026-12-18
+RDS gp3 storage Multi-AZ,per GB-month,0.23,0.23,yes,same,2026-12-18
+S3 Standard first 50 TB,per GB-month,0.023,0.023,yes,meteredUnitMaps s3,2026-12-14
+Application Load Balancer,per hour,0.0225,0.0225,yes,meteredUnitMaps elb,2026-12-10
+Application Load Balancer LCU,per LCU-hour,0.008,0.008,yes,meteredUnitMaps elb,2026-12-10
+NAT gateway,per hour,0.045,0.045,yes,aws.amazon.com/vpc/pricing (example labelled US East Ohio) + third-party us-east-1 guides,2026
+NAT gateway data processed,per GB,0.045,0.045,yes,same,2026
+Data transfer out to internet first 10 TB,per GB,0.09,0.09,yes,meteredUnitMaps datatransfer,2026-12-16
+Public IPv4 address (in use),per hour,not in design,0.005,missing in design,meteredUnitMaps vpc,2026-12-14

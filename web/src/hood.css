@@ -1,0 +1,61 @@
+/* ---------- under the hood: architecture, control room, tour ---------- */
+.arch-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; align-items: start; }
+.arch { width: 100%; height: auto; display: block; }
+.arch-edge { fill: none; stroke: var(--rule-strong); stroke-width: 1.6; }
+.arch-edge.flowing { stroke: var(--s2); stroke-dasharray: 6 6; animation: flow 1.2s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: -24; } }
+.arch-arrow { fill: var(--rule-strong); }
+.arch-node { cursor: pointer; outline: none; }
+.arch-node rect { fill: var(--sheet); stroke: var(--rule-strong); stroke-width: 1.2; transition: stroke .15s; }
+.arch-node:hover rect, .arch-node:focus-visible rect { stroke: var(--ink-3); }
+.arch-node.sel rect { stroke: var(--primary); stroke-width: 2; }
+.arch-title { font: 600 17px var(--font); fill: var(--ink); }
+.arch-sub { font: 400 14px var(--font); fill: var(--ink-3); }
+.arch-live { font: 600 15px var(--font); fill: var(--saving); font-variant-numeric: tabular-nums; }
+.arch-panel { border-left: 1px solid var(--rule); padding-left: 18px; display: grid; gap: 8px; }
+.arch-panel p { color: var(--ink-2); }
+.arch-panel dl { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 6px 0 0; font-size: 13px; }
+.arch-panel dt { color: var(--ink-3); margin-top: 8px; font-size: 12px; }
+.arch-panel dd { margin: 0; word-break: break-word; }
+
+.control-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.control-status { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 550; }
+.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--rule-strong); }
+.pill.on::before { background: var(--saving); }
+.multiples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.multiple h3 { font-size: 13px; color: var(--ink-2); font-weight: 550; margin-bottom: 4px; }
+.containers { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.container-card { border: 1px solid var(--rule); border-radius: 7px; padding: 9px 11px; font-size: 12.5px; }
+.container-card b { font-family: var(--mono); font-weight: 500; font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meter { height: 5px; background: var(--rule); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--s1); }
+.stepper { display: inline-flex; align-items: center; gap: 8px; }
+.stepper b { min-width: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.tour { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.toc { position: sticky; top: 84px; display: grid; gap: 2px; font-size: 13px; }
+.toc a { text-decoration: none; color: var(--ink-2); padding: 4px 8px; border-radius: 5px; }
+.toc a:hover { background: var(--sheet); color: var(--ink); }
+.stage { scroll-margin-top: 84px; }
+.stage .prose { max-width: 70ch; color: var(--ink-2); display: grid; gap: 10px; }
+.stage .prose strong { color: var(--ink); }
+.stage figure { margin: 14px 0 0; }
+.stage figure img { width: 100%; max-width: 900px; border: 1px solid var(--rule); border-radius: 6px; background: #fff; }
+.stage figcaption { font-size: 12.5px; color: var(--ink-3); margin-top: 6px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0; border: 1px solid var(--rule); border-radius: 7px; margin-top: 12px; }
+.facts div { padding: 10px 12px; border-left: 1px solid var(--rule); }
+.facts div:first-child { border-left: 0; }
+.facts b { display: block; font-size: 20px; font-weight: 620; font-variant-numeric: tabular-nums; color: var(--ink); }
+.facts span { font-size: 12px; color: var(--ink-3); }
+.kind { font-size: 11.5px; font-weight: 550; border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+.kind-m { background: var(--saving-bg); color: var(--saving); }
+.kind-e { background: var(--over-bg); color: var(--over); }
+.kind-s { background: var(--fit-bg); color: var(--fit); }
+
+@media (max-width: 1100px) {
+  .arch-wrap, .tour { grid-template-columns: 1fr; }
+  .arch-panel { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 12px; }
+  .toc { position: static; grid-auto-flow: column; overflow-x: auto; }
+  .multiples { grid-template-columns: 1fr; }
+}

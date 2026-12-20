@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from db.migrate import run_migrations
 from economics import billing
 from libs import queue as Q
+from libs.roles import can
 from libs.security import hash_password
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
@@ -128,10 +129,43 @@ def _lookup_key(x_api_key: str) -> dict:
     return row
 
 
-def tenant_from_key(x_api_key: str = Header(...)) -> int:
-    row = _lookup_key(x_api_key)
-    _check_rate_limit(row["id"])
-    return row["id"]
+SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "43200"))     # web app sign-in lasts 12 h
+
+
+def new_session(tenant_id: int, username: str, role: str) -> str:
+    token = "cws_" + secrets.token_urlsafe(32)
+    rds.set(f"session:{_hash(token)}", json.dumps({"tenant_id": tenant_id, "username": username, "role": role}),
+            ex=SESSION_TTL)
+    return token
+
+
+def principal(x_api_key: Optional[str] = Header(None), authorization: Optional[str] = Header(None)) -> dict:
+    """Who is calling: a tenant API key (acts as tenant admin) or a web session token (`Authorization: Bearer`)."""
+    if authorization and authorization.lower().startswith("bearer "):
+        raw = rds.get(f"session:{_hash(authorization[7:].strip())}")
+        if not raw:
+            raise HTTPException(401, "session expired or invalid")
+        who = json.loads(raw)
+    elif x_api_key:
+        row = _lookup_key(x_api_key)
+        who = {"tenant_id": row["id"], "username": row["name"], "role": "admin"}
+    else:
+        raise HTTPException(401, "missing credentials")
+    _check_rate_limit(who["tenant_id"])
+    return who
+
+
+def tenant_from_key(who: dict = Depends(principal)) -> int:
+    return who["tenant_id"]
+
+
+def require(action: str):
+    """Role gate for an action (libs/roles.py): viewer < analyst < admin; billing sees usage."""
+    def dep(who: dict = Depends(principal)) -> dict:
+        if not can(who["role"], action):
+            raise HTTPException(403, f"role '{who['role']}' may not {action}")
+        return who
+    return dep
 
 
 def admin_only(x_admin_token: str = Header(...)):
@@ -162,6 +196,12 @@ async def limits_and_metrics(request: Request, call_next):
     labels = (request.method, route)
     REQUEST_COUNT.labels(labels[0], labels[1], str(response.status_code)).inc()
     REQUEST_LATENCY.labels(*labels).observe(time.perf_counter() - t0)
+    try:                                       # per-minute request counter for the web app's live system view
+        k = f"stats:req:{int(time.time() // 60)}"
+        rds.incr(k)
+        rds.expire(k, 900)
+    except Exception:
+        pass
     return response
 
 
@@ -270,7 +310,7 @@ def rotate_key_admin(tenant_id: int):
     return {"tenant_id": tenant_id, "api_key": key}
 
 
-@app.post("/v1/tenant/rotate-key")
+@app.post("/v1/tenant/rotate-key", dependencies=[Depends(require("manage"))])
 def rotate_key_self(tenant: int = Depends(tenant_from_key)):
     key = "cw_" + secrets.token_urlsafe(24)
     with tenant_tx(tenant) as c:
@@ -280,7 +320,7 @@ def rotate_key_self(tenant: int = Depends(tenant_from_key)):
     return {"tenant_id": tenant, "api_key": key}
 
 
-@app.post("/v1/users")
+@app.post("/v1/users", dependencies=[Depends(require("manage"))])
 def create_user(body: UserIn, tenant: int = Depends(tenant_from_key)):
     try:
         with admin_pool.connection() as c:
@@ -338,10 +378,16 @@ def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
     counters["ingest_requests"] += 1
     counters["ingest_samples"] += len(body.samples)
     INGEST_SAMPLES.inc(len(body.samples))
+    try:
+        k = f"stats:samples:{int(time.time() // 60)}"
+        rds.incrby(k, len(body.samples))
+        rds.expire(k, 900)
+    except Exception:
+        pass
     return {"accepted": len(body.samples), "analysis_queued": queued, "ms": round((time.time() - t0) * 1000, 1), "host": HOST}
 
 
-@app.post("/v1/whatif")
+@app.post("/v1/whatif", dependencies=[Depends(require("whatif"))])
 def whatif(body: WhatIfIn, tenant: int = Depends(tenant_from_key)):
     with tenant_tx(tenant) as c:
         c.execute("INSERT INTO usage_events(tenant_id,kind) VALUES (%s,'whatif')", (tenant,))
@@ -379,7 +425,7 @@ def alerts(limit: int = Query(100, ge=1, le=500), tenant: int = Depends(tenant_f
         ).fetchall()
 
 
-@app.get("/v1/usage")
+@app.get("/v1/usage", dependencies=[Depends(require("billing"))])
 def usage(month: Optional[str] = None, tenant: int = Depends(tenant_from_key)):
     now = datetime.now(timezone.utc)
     if month is None:
@@ -432,7 +478,7 @@ def _export_zip(conn, tenant: int) -> bytes:
     return buf.getvalue()
 
 
-@app.get("/v1/export")
+@app.get("/v1/export", dependencies=[Depends(require("export"))])
 def export_tenant(tenant: int = Depends(tenant_from_key)):
     with tenant_tx(tenant) as c:
         payload = _export_zip(c, tenant)
@@ -443,7 +489,7 @@ def export_tenant(tenant: int = Depends(tenant_from_key)):
     )
 
 
-@app.post("/v1/tenant/delete-request")
+@app.post("/v1/tenant/delete-request", dependencies=[Depends(require("manage"))])
 def delete_request(tenant: int = Depends(tenant_from_key)):
     token = secrets.token_urlsafe(24)
     rds.set(f"tenant:delete:{tenant}", token, ex=DELETE_TOKEN_TTL)
@@ -452,7 +498,7 @@ def delete_request(tenant: int = Depends(tenant_from_key)):
     return {"confirmation_token": token, "expires_in": DELETE_TOKEN_TTL}
 
 
-@app.delete("/v1/tenant")
+@app.delete("/v1/tenant", dependencies=[Depends(require("manage"))])
 def delete_tenant(confirm: str = Query(...), tenant: int = Depends(tenant_from_key)):
     expected = rds.get(f"tenant:delete:{tenant}")
     if not expected or not secrets.compare_digest(expected, confirm):
@@ -460,10 +506,16 @@ def delete_tenant(confirm: str = Query(...), tenant: int = Depends(tenant_from_k
     with admin_pool.connection() as c:
         with c.transaction():
             audit_id = _audit(c, tenant, "api_key", "tenant_delete", {"tenant_id": tenant})
-            for table in ("metrics", "metrics_hourly", "findings", "recommendations", "whatif_runs",
+            for table in ("metrics", "metrics_hourly", "metrics_rollup_dirty", "vm_stats", "findings", "recommendations", "whatif_runs",
                           "job_log", "alerts", "alert_state", "usage_events", "vm_model", "vms", "users"):
                 c.execute(f"DELETE FROM {table} WHERE tenant_id = %s", (tenant,))
             c.execute("DELETE FROM tenants WHERE id = %s", (tenant,))
     rds.delete(f"tenant:delete:{tenant}")
     _key_cache.clear()
     return {"deleted": True, "tenant_id": tenant, "confirmation_id": audit_id}
+
+
+# ---------- web app endpoints (services/api/webapi.py) ----------
+from webapi import router as web_router  # noqa: E402  (imports this module's helpers; must come last)
+
+app.include_router(web_router)

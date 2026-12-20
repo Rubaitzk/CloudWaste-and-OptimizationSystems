@@ -9,3 +9,11 @@ docs/stages/
 .commandcode/
 results/demo_credentials.txt
 evidence_*.zip
+.impeccable/serve.log
+.impeccable/wait.out
+results/prices/*.json
+web/dist/
+web/node_modules/
+.impeccable/review/
+.impeccable/serve.log
+docs/report/node_modules/

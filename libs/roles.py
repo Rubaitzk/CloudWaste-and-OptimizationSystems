@@ -5,7 +5,7 @@ ROLES = ("viewer", "analyst", "admin", "billing")
 PERMISSIONS = {
     "viewer": {"view", "alerts"},
     "analyst": {"view", "alerts", "whatif", "export"},
-    "admin": {"view", "alerts", "whatif", "export", "billing"},
+    "admin": {"view", "alerts", "whatif", "export", "billing", "manage"},   # manage = users, keys, plan, delete
     "billing": {"view", "alerts", "billing"},
 }
 

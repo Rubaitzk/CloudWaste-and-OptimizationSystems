@@ -23,10 +23,13 @@ Every number below is copied from a file in `results/` (named next to it). Regen
   Normal under the Normal layout (api 2, worker 3), Peak under the Low layout (api 2, worker 1).
 - **Dashboard users** in the table are API users. Real browser sessions were measured separately
   (`experiments/dashboard_load.py`, `experiments/dashboard_sessions.py`).
-- **Over-/under-provisioning definitions** (the Assignment 2 Table 12 text is not in this repository - the team must
-  check these against the report): a sample is *under-provisioned* when running replicas are fewer than needed, where
-  needed api = max(2, ceil(api CPU cores / (0.5 x 0.6))) and needed workers = max(1, ceil(waiting jobs / 5)) - i.e. the
-  scale-out thresholds; *over-provisioning ratio* = mean provisioned (api + worker) / mean needed.
+- **Over-/under-provisioning** exactly as Assignment 2 Table 12 (`docs/reference/`), computed by
+  `experiments/table12_metrics.py` -> `results/table12_metrics.csv`: *under-provisioned time* = share of samples where
+  ingest p95 > 500 ms (Table 3 target) or queue wait > 5 minutes; queue wait = waiting jobs x mean job time / workers,
+  in real seconds (compression speeds up job arrivals 60x, not job processing). *Over-provisioning ratio* = node-hours
+  supplied / node-hours needed, nodes by the Appendix B memory rule (minimum 2); needed = fewest api/workers keeping
+  api CPU <= 60 % of limit and queue wait <= 5 min. The earlier replica-threshold values are kept in each summary JSON
+  as `*_replica_rule`.
 
 ## 2. Results table (brief 3.3)
 
@@ -48,10 +51,10 @@ Errors: 0 in every one of the 12 runs. Probe (`results/probe_scen_*.csv`, ~630 r
 including every scale-in.
 
 **Static vs autoscaled** (`docs/figures/scenario_*.png`):
-- Low under the Peak layout: same latency (p95 70.8 ms) but 6 api + 10 workers -> over-provisioning ratio 5.33 and
+- Low under the Peak layout: same latency (p95 70.8 ms) but 6 api + 10 workers -> over-provisioning ratio 1.84 and
   $734/month instead of $610 (+20 %).
 - Peak under the Low layout (1 worker): queue reached 493 jobs (autoscaled: 119), drain 12.1 s after the load,
-  under-provisioned 100 % of the time, over-provisioning ratio 0.06. Ingest latency stayed low (64 ms p95) because the
+  yet by Table 12 not under-provisioned (estimated queue wait <= 163 s < 5 min; ingest p95 64 ms) because the
   API was not the bottleneck - the backlog was.
 - The cost estimate for Peak is the same ($2,461) for static and autoscaled: by the memory rule both layouts fit the
   2-node minimum (2 AZs). Elastic savings only appear above two nodes.
@@ -69,8 +72,9 @@ Prometheus export `results/prometheus_ramp_20261220T191301Z.csv`.
   Design: new capacity within 5 minutes - met for containers. **Not proven:** EC2 node provisioning (minutes);
   the 15-minute lag of the cost model is not tested by this setup.
 - **Scale-in safety**: 0 of 1,480 probe requests failed overall and 0 in the 30 s after each of the scale-in actions.
-- **Under-provisioned time 23.6 %** (target < 2 %: **not met**); **over-provisioning ratio 1.17** (target <= 1.3: met).
-  Under-provisioning comes from step scaling (+1 worker per 18 s cool-down) against a sudden 3.3x step in load.
+- **Under-provisioned time 1.9 %** (target < 2 %: **met**); **over-provisioning ratio 1.26** (target <= 1.3: **met**)
+  (`results/table12_metrics.csv`). The autoscaler's backlog rule (> 5 jobs per worker) is much stricter than Table 12's
+  5-minute wait target, so it adds workers well before customers would notice; the cost of that is the ratio above 1.
 - **Cost vs static Peak layout**: compute cost of the autoscaled run $0.0584 vs $0.0812 for a layout fixed at the run's
   maximum replicas = **28.1 % saving** (design claims >= 50 %: **not confirmed** for this ramp). Reasons: the ramp is
   short and the Peak phase is a large share of it; the 2-node floor; scale-in is deliberately slow (one worker per
@@ -105,7 +109,7 @@ Prometheus export `results/prometheus_ramp_20261220T191301Z.csv`.
   design Peak (60x compression), so the API stayed at its 2-replica minimum; it scaled only under the 150x stress.
 - **Automatic vs manual.** The static runs show both failure modes: a Peak layout under Low load wastes 5x the needed
   containers; a Low layout under Peak load builds a 493-job backlog. The autoscaler avoided both but lagged at the
-  sudden Peak step (under-provisioned time 23.6 % in the ramp).
+  sudden Peak step (queue up to 172 jobs) while staying within Table 12's targets (1.9 % under-provisioned).
 - **Release on scale-in.** Capacity was released after the empty-queue/low-CPU periods, one replica per step, with no
   failed request. Slow scale-in is intended (avoid flapping) but costs money (28 % instead of >= 50 % saving).
 - **Bottlenecks.** (1) Analysis/what-if workers (queue) at Peak; (2) the host CPU - the stress run saturated the
@@ -121,5 +125,4 @@ Prometheus export `results/prometheus_ramp_20261220T191301Z.csv`.
 
 Time compression (60x load, 10x policy); single host shared with the load generator; no real network latency or
 egress; one Postgres container (no Multi-AZ, no replica); synthetic deterministic workload; dashboard load as API calls
-in the scenario table (browser sessions measured separately); Table 12 definitions re-stated here and must be checked
-against Assignment 2; costs are AWS list-price estimates from measured container counts, not an AWS bill.
+in the scenario table (browser sessions measured separately); queue wait estimated from queue length and mean job time; costs are AWS list-price estimates from measured container counts, not an AWS bill.

@@ -12,7 +12,7 @@
 7. **3.3 table** - Low/Normal/Peak: 96.8 / 414.1 / 1,497.5 samples/s; ingest p95 71.6 / 65.6 / 143.4 ms;
    $610 / $1,283 / $2,461 per month. [table_3_3.md]
 8. **Elasticity** - ramp chart; workers 1 -> 10 -> down; scale-out 16 s; 0 failed requests in scale-in;
-   over-prov 1.17 (met), under-prov 23.6 % (not met); 28.1 % cheaper than static Peak. [ramp_timeline.png]
+   over-prov 1.26 (met), under-prov 1.9 % (met); 28.1 % cheaper than static Peak. [ramp_timeline.png]
 9. **Operations** - API kill 0 failures; worker kill 0 lost jobs; rolling update 0/853 failed with visible behaviour
    change + rollback; backup 28 s / restore 58 s; Postgres restart = SPOF.
 10. **Economics** - estimate vs measured (Peak -$221/month: fewer nodes; dashboard memory 0.27 MB/session vs 0.4 GB

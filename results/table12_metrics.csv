@@ -1,0 +1,15 @@
+label,generated_at,under_provisioned_time_pct,over_provisioning_ratio,over_provisioning_ratio_replica_rule,under_provisioned_time_pct_replica_rule
+ramp,20261220T191301Z,1.9,1.26,1.17,23.6
+scen_low_auto_r1,20261220T180707Z,0.0,1.0,1.0,0.0
+scen_low_auto_r2,20261220T181251Z,0.0,1.0,1.0,0.0
+scen_low_auto_r3,20261220T181835Z,0.0,1.0,1.0,0.0
+scen_low_static,20261220T180119Z,0.0,1.84,5.33,0.0
+scen_normal_auto_r1,20261220T183011Z,0.0,1.0,1.0,0.0
+scen_normal_auto_r2,20261220T183600Z,0.0,1.0,1.0,0.0
+scen_normal_auto_r3,20261220T184150Z,0.0,1.0,1.0,0.0
+scen_normal_static,20261220T182421Z,0.0,1.0,1.67,0.0
+scen_peak_auto_r1,20261220T185355Z,0.0,1.1,0.3,100.0
+scen_peak_auto_r2,20261220T190004Z,9.5,1.11,0.35,100.0
+scen_peak_auto_r3,20261220T190650Z,0.0,1.1,0.49,95.0
+scen_peak_static,20261220T184739Z,0.0,1.0,0.06,100.0
+stress,20261220T174730Z,20.0,1.41,0.48,45.9
