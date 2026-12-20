@@ -125,3 +125,8 @@ timestamp,event,service,signal,value,old,new,reason,breach_started,seconds_breac
 2026-12-20T19:22:44+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:21:44+00:00,60.55,,experiment x10
 2026-12-20T19:24:04+00:00,scale_in,worker,backlog_per_worker,0.0,8,7,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:22:54+00:00,69.74,,experiment x10
 2026-12-20T19:25:24+00:00,scale_in,worker,backlog_per_worker,0.0,7,6,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:24:14+00:00,69.48,,experiment x10
+2026-12-20T22:10:36+00:00,start,,,,,,policy=policy.yaml run=web control room,,,,experiment x10
+2026-12-20T22:10:49+00:00,scale_out,worker,backlog_per_worker,85.0,1,2,backlog_per_worker=85.00 > 5 for >= 0s,2026-12-20T22:10:49+00:00,0.0,,experiment x10
+2026-12-20T22:10:57+00:00,serving,worker,,,,,new replica 9af5a69dbc5c heartbeat registered,2026-12-20T22:10:49+00:00,0.09,7.37,experiment x10
+2026-12-20T22:11:49+00:00,scale_out,worker,backlog_per_worker,21.5,2,3,backlog_per_worker=21.50 > 5 for >= 0s,2026-12-20T22:11:49+00:00,0.0,,experiment x10
+2026-12-20T22:11:54+00:00,serving,worker,,,,,new replica 88ba29d2a5ea heartbeat registered,2026-12-20T22:11:49+00:00,0.12,5.39,experiment x10
