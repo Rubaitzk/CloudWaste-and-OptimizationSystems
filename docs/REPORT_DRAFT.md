@@ -67,8 +67,7 @@ Charts: [`docs/figures/ramp_timeline.png`], [`docs/figures/scenario_latency.png`
 was not a bottleneck at design Peak (37 % CPU of limit); it scaled 2 -> 4 only in a 150x stress run. Static layouts show
 the two failure modes: Peak layout under Low load = 5.33x over-provisioned ($734 vs $610/month); Low layout under Peak
 load = 493 waiting jobs. Elasticity ramp: scale-out median 16.0 s from breach to a serving worker, 0 failed requests
-during scale-in, over-provisioning ratio 1.17 (target <= 1.3, met), under-provisioned time 23.6 % (target < 2 %, not
-met - step scaling of +1 worker per cool-down is too slow for a sudden step), and 28.1 % lower compute cost than a fixed
+during scale-in, over-provisioning ratio 1.26 (target <= 1.3, met), under-provisioned time 1.9 % (target < 2 %, met; Table 12 definitions), and 28.1 % lower compute cost than a fixed
 Peak layout (design claimed >= 50 %). Bottlenecks: worker backlog at Peak, the shared host CPU, the dashboard's
 0.25 vCPU, the single Postgres node.
 
@@ -114,7 +113,7 @@ gives the same result within 0.02 points.
 
 ## 8. Limitations, lessons, future work
 Single laptop (load generator shares CPU); time compression; synthetic deterministic workload; no real AWS bill;
-single Postgres; Table 12 definitions re-stated; dashboard page load 4-6 s (CPU-bound). Lessons: verify in the real
+single Postgres; dashboard page load 4-6 s (CPU-bound). Lessons: verify in the real
 app (two dashboard crashes and a roll-up gap were found only by end-to-end runs); measure before sizing (dashboard
 memory). Future: backlog-proportional scaling, CPU-based dashboard scaling, WAL archiving for a 5-minute RPO, a real
 cloud deployment (Stage 9, optional).

@@ -11,3 +11,4 @@ results/demo_credentials.txt
 evidence_*.zip
 .impeccable/serve.log
 .impeccable/wait.out
+results/prices/*.json

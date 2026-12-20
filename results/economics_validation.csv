@@ -23,15 +23,21 @@ provider,peak,other,512.93,502.42,-10.51,3 % of revenue + 5 % of infra + monitor
 provider,peak,total,2681.52,2460.77,-220.75,sum
 provider,peak,profit,10168.48,10389.23,220.75,"design revenue $12,850 minus total"
 provider,peak,margin_pct,79.1,80.9,1.7,profit / revenue
-provider,low,cost_per_vm,1.75,1.744,-0.006,total / VMs
-provider,low,cost_per_1000_samples,0.202,0.2019,-0.0001,"total / (VMs x 8,640 samples / 1,000)"
-provider,low,break_even_vms,,209,,VMs at the scenario's revenue per VM needed to cover the measured cost
-provider,normal,cost_per_vm,0.88,0.855,-0.025,total / VMs
-provider,normal,cost_per_1000_samples,0.102,0.099,-0.003,"total / (VMs x 8,640 samples / 1,000)"
-provider,normal,break_even_vms,,453,,VMs at the scenario's revenue per VM needed to cover the measured cost
-provider,peak,cost_per_vm,0.54,0.492,-0.048,total / VMs
-provider,peak,cost_per_1000_samples,0.062,0.057,-0.005,"total / (VMs x 8,640 samples / 1,000)"
-provider,peak,break_even_vms,,833,,VMs at the scenario's revenue per VM needed to cover the measured cost
+provider,low,revenue,1005,1005.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
+provider,normal,revenue,3978,3978.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
+provider,peak,revenue,12850,12850.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
+provider,low,cost_per_vm,1.75,1.786,0.036,total incl. IPv4 / VMs
+provider,low,cost_per_1000_samples,0.202,0.2067,0.0047,"total / (VMs x 8,640 samples / 1,000)"
+provider,low,break_even_vms,226,232,6,Appendix A.3 method
+provider,low,payback_months,11.2,11.62,0.42,"$4,415 / monthly profit"
+provider,normal,cost_per_vm,0.88,0.865,-0.015,total incl. IPv4 / VMs
+provider,normal,cost_per_1000_samples,0.102,0.1001,-0.0019,"total / (VMs x 8,640 samples / 1,000)"
+provider,normal,break_even_vms,467,458,-9,Appendix A.3 method
+provider,normal,payback_months,1.7,1.65,-0.05,"$4,415 / monthly profit"
+provider,peak,cost_per_vm,0.54,0.495,-0.045,total incl. IPv4 / VMs
+provider,peak,cost_per_1000_samples,0.062,0.0573,-0.0047,"total / (VMs x 8,640 samples / 1,000)"
+provider,peak,break_even_vms,894,813,-81,Appendix A.3 method
+provider,peak,payback_months,0.4,0.43,0.03,"$4,415 / monthly profit"
 sensitivity,normal,measured base,,1282.77,2695.23,total cost; delta column = profit
 sensitivity,normal,VMs +20 %,,1306.64,3466.96,total cost; delta column = profit
 sensitivity,normal,VMs -20 %,,1258.91,1923.49,total cost; delta column = profit

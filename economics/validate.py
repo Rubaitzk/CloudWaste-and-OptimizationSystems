@@ -34,7 +34,11 @@ MEM_LIMIT_GB = {"api": 0.5, "worker": 2.0, "dashboard": 2.0}             # keep 
 NODE_MEM_GB = 6.8                                                        # Assignment 2 sec. 2.1 memory-based node rule
 SAMPLES_PER_VM_MONTH = 12 * 24 * 30                                      # one 5-minute sample per VM
 OPS_RATE = 10.0                                                          # imputed $/h (design)
-LAUNCH_COST = None                                                       # not in the repo; see the markdown
+LAUNCH_COST = 4415.0                                                     # Assignment 2 sec. 5.1 A
+TABLE15_MIX = {"low": (5, 160, 130, 100), "normal": (12, 620, 710, 600), "peak": (25, 1750, 2900, 2400)}  # starter tenants, growth VMs, enterprise VMs, extra runs
+TABLE16_BREAKEVEN = {"low": 226, "normal": 467, "peak": 894}
+TABLE16_PAYBACK = {"low": 11.2, "normal": 1.7, "peak": 0.4}
+IPV4_MONTHLY = 4 * 0.005 * 730                                           # ALB in 2 AZs + 2 NAT gateways, verified 2026-12 price
 A1_BASELINE = 6447.36                                                    # Assignment 1 40-VM fleet $/month
 EXAMPLE_VMS, EXAMPLE_PER_VM = 50, 161.0                                  # 50-VM example customer, $161/VM/month
 
@@ -68,6 +72,23 @@ def bytes_per_row() -> float | None:
     return statistics.median(vals) if vals else None
 
 
+def operating_window() -> tuple[float, str, str, str]:
+    """Hands-on operating time = first to last timestamp of the Stage 4-7 run result files (UTC)."""
+    from datetime import datetime, timezone
+    stamps = []
+    for pat in ("scen_*_summary.json", "ramp_*_summary.json", "stress_*_summary.json", "ops_*.json", "worker_kill_*.json"):
+        for f in (ROOT / "results").glob(pat):
+            t = f.stem.split("_")[-2] if f.stem.endswith("summary") else f.stem.split("_")[-1]
+            try:
+                stamps.append(datetime.strptime(t.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc))
+            except ValueError:
+                continue
+    if not stamps:
+        return 0.0, "-", "-", "-"
+    a, b = min(stamps), max(stamps)
+    return (b - a).total_seconds() / 3600, a.date().isoformat(), a.strftime("%H:%M"), b.strftime("%H:%M")
+
+
 def main() -> int:
     env = ROOT / ".env"
     if env.exists():
@@ -79,7 +100,8 @@ def main() -> int:
     strat = read_csv(ROOT / "results" / "strategy_eval.csv")
     bpr = bytes_per_row()
     db_now = measured_db_bytes()
-    ops_hours_actual = os.getenv("OPS_HOURS_ACTUAL")                     # the human supplies real hours (optional)
+    ops_hours_actual = os.getenv("OPS_HOURS_ACTUAL")                     # optional team-reported hours
+    ops_h, ops_day, ops_first, ops_last = operating_window()
 
     rows_csv: list[dict] = []
     md: list[str] = ["# Economics validation (Stage 8)", "",
@@ -96,9 +118,12 @@ def main() -> int:
                      f"{SAMPLES_PER_VM_MONTH:,} samples per VM-month x scenario VMs." if bpr else "- Storage: not measured.",
                      "- DB instance, ALB, NAT, network transfer, monitoring allowance: design values (not measurable locally; "
                      "no real network egress, single DB container).",
-                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed; actual hours "
-                     + (f"supplied by the team: {ops_hours_actual} h/month." if ops_hours_actual else
-                        "**not supplied yet** - set OPS_HOURS_ACTUAL=<hours> and re-run."), ""]
+                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed (30 / 60 / 100 h per month). Measured hands-on "
+                     f"operating time for the whole Stage 4-7 experiment programme: {ops_h:.1f} h on {ops_day} "
+                     f"({ops_first}-{ops_last} UTC, from the timestamps of every run's result file), almost all of it "
+                     "scripted (`run_all.py`, `ops_scenarios.py`, autoscaler). One day of experiments cannot be "
+                     "extrapolated to a month of production support, so the design hours are kept for costing"
+                     + (f"; team-reported hours: {ops_hours_actual} h/month." if ops_hours_actual else "."), ""]
 
     md += ["## Provider view: estimate vs measured (monthly, USD)", ""]
     header = "| Scenario | Line | Design estimate | Measured / derived | Delta | Explanation |"
@@ -140,27 +165,63 @@ def main() -> int:
            "differ from the Appendix C formula by $0.45 / $4.50 (the formula gives 55.57 / 148.67, the table 56.02 / 153.17); "
            "Appendix B says \"8 weekdays / 22 weekend days\" - should be 22 weekdays / 8 weekend days.", ""]
 
-    md += ["## Provider view: unit economics", "",
-           "| Scenario | Cost per VM (design Table 16) | Cost per VM (measured) | Cost per 1,000 samples (design) | Cost per 1,000 samples (measured) | Break-even VMs at measured cost |",
-           "|---|---:|---:|---:|---:|---:|"]
+    md += ["Public IPv4 addresses: since February 2024 AWS charges $0.005 per in-use public IPv4 address-hour "
+           "(verified, `results/prices/aws_price_check_2026-12-21.csv`). The design omits this line. An internet-facing ALB in "
+           f"two AZs plus two NAT gateways use about 4 addresses = **+${IPV4_MONTHLY:.2f}/month** in every scenario; it is "
+           "added to the measured totals below and to the unit economics.", ""]
+
+    md += ["## Provider view: revenue at each usage level (Table 15 mix, computed with `economics/billing.py`)", "",
+           "| Scenario | Starter tenants | Growth VMs | Enterprise VMs | Extra runs | Revenue (computed) | Table 15 | Match |",
+           "|---|---:|---:|---:|---:|---:|---:|---|"]
+    for name, (st, gv, ev, xr) in TABLE15_MIX.items():
+        rev = (st * billing.PLANS["starter"]["flat_usd"] + gv * billing.PLANS["growth"]["per_vm_usd"]
+               + ev * billing.PLANS["enterprise"]["per_vm_usd"] + xr * billing.EXTRA_RUN_USD)
+        design_rev = cm.DESIGN[NAMES.index(name)].revenue
+        md.append(f"| {name.title()} | {st} | {gv:,} | {ev:,} | {xr:,} | {rev:,.2f} | {design_rev:,.2f} | {'yes' if abs(rev - design_rev) < 0.01 else 'NO'} |")
+        rows_csv.append({"view": "provider", "scenario": name, "line": "revenue", "design": design_rev, "measured": round(rev, 2),
+                         "delta": round(rev - design_rev, 2), "explanation": "Table 15 plan mix priced with billing.py (Table 14)"})
+    md.append("")
+
+    md_jobs: list[str] = []
+    md += ["## Provider view: unit economics (Table 16 method, Appendix A.3)", "",
+           "Break-even = (C_monthly - payment fees) / ($2.652 Normal-mix revenue per VM x 0.97), as Table 16 does for every layout; payback = launch cost $4,415 / monthly profit.", "",
+           "| Scenario | Cost/VM design | Cost/VM measured | Table 12 target | Cost/1,000 samples design | measured | Break-even VMs design | measured | Payback design | measured |",
+           "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
     for name, p in prov_summary.items():
         d = cm.DESIGN[NAMES.index(name)]
-        per_vm = p["measured"]["total"] / d.vms
-        per_k = p["measured"]["total"] / (d.vms * SAMPLES_PER_VM_MONTH / 1000)
-        rev_per_vm = d.revenue / d.vms
-        fixed = p["measured"]["total"] - 0.03 * d.revenue        # rough: treat the rest as fixed for the scenario layout
-        breakeven = math.ceil(fixed / (rev_per_vm * 0.97)) if rev_per_vm else None
-        md.append(f"| {d.name} | {TABLE16_PER_VM[name]:.2f} | {per_vm:.2f} | {TABLE16_PER_1000_SAMPLES[name]:.3f} | {per_k:.3f} | {breakeven} |")
+        total = p["measured"]["total"] + IPV4_MONTHLY
+        per_vm = total / d.vms
+        per_k = total / (d.vms * SAMPLES_PER_VM_MONTH / 1000)
+        fee = 0.03 * d.revenue
+        rev_vm_net = cm.DESIGN[1].revenue / cm.DESIGN[1].vms * 0.97      # Table 16 uses the Normal mix ($2.65/VM) for every layout
+        be_design = math.ceil((p["design"]["total"] - fee) / rev_vm_net)
+        be_meas = math.ceil((total - fee) / rev_vm_net)
+        pb_design = LAUNCH_COST / p["design"]["profit"]
+        pb_meas = LAUNCH_COST / (d.revenue - total)
+        target = "<= $0.50 (Normal)" if name == "normal" else "-"
+        md.append(f"| {d.name} | {TABLE16_PER_VM[name]:.2f} | {per_vm:.2f} | {target} | {TABLE16_PER_1000_SAMPLES[name]:.3f} | {per_k:.3f} | "
+                  f"{TABLE16_BREAKEVEN[name]} (recomputed {be_design}) | {be_meas} | {TABLE16_PAYBACK[name]} mo | {pb_meas:.1f} mo |")
         rows_csv += [{"view": "provider", "scenario": name, "line": "cost_per_vm", "design": TABLE16_PER_VM[name],
-                      "measured": round(per_vm, 3), "delta": round(per_vm - TABLE16_PER_VM[name], 3), "explanation": "total / VMs"},
+                      "measured": round(per_vm, 3), "delta": round(per_vm - TABLE16_PER_VM[name], 3), "explanation": "total incl. IPv4 / VMs"},
                      {"view": "provider", "scenario": name, "line": "cost_per_1000_samples", "design": TABLE16_PER_1000_SAMPLES[name],
                       "measured": round(per_k, 4), "delta": round(per_k - TABLE16_PER_1000_SAMPLES[name], 4),
                       "explanation": "total / (VMs x 8,640 samples / 1,000)"},
-                     {"view": "provider", "scenario": name, "line": "break_even_vms", "design": "", "measured": breakeven,
-                      "delta": "", "explanation": "VMs at the scenario's revenue per VM needed to cover the measured cost"}]
-    md += ["", "Break-even is computed at each scenario's own revenue per VM (design revenue / VMs) with the measured cost "
-           "held fixed - a simplification; the launch-cost payback needs the Assignment 2 launch cost, which is not in this "
-           "repository (`not measured`).", ""]
+                     {"view": "provider", "scenario": name, "line": "break_even_vms", "design": TABLE16_BREAKEVEN[name], "measured": be_meas,
+                      "delta": be_meas - TABLE16_BREAKEVEN[name], "explanation": "Appendix A.3 method"},
+                     {"view": "provider", "scenario": name, "line": "payback_months", "design": TABLE16_PAYBACK[name],
+                      "measured": round(pb_meas, 2), "delta": round(pb_meas - TABLE16_PAYBACK[name], 2), "explanation": "$4,415 / monthly profit"}]
+        # cost per processed job: measured jobs/min at 60x compression = jobs per simulated hour
+        runs = [r for r in summ if r["label"].startswith(f"scen_{name}_auto")]
+        jpm = med([float(r["jobs_per_min"]) for r in runs])
+        if jpm:
+            jobs_month = jpm * cm.H
+            md_jobs.append(f"| {d.name} | {jpm:.1f} | {jobs_month:,.0f} | {total / jobs_month:.4f} |")
+    n_total = prov_summary["normal"]["measured"]["total"] + IPV4_MONTHLY if "normal" in prov_summary else 0
+    md += ["", "Table 12 sets cost per monitored VM at Normal to at most $0.50. Neither the design's own Table 13 ($0.88) nor "
+           "the measured layout meets it: the fixed costs (Multi-AZ RDS, ALB, NAT, 60 h of support) dominate at 1,500 VMs; "
+           f"holding the Normal layout's cost fixed, the target needs about {math.ceil(n_total / 0.5):,} monitored VMs.", "",
+           "**Cost per processed job** (measured jobs per minute at 60x compression = jobs per simulated hour):", "",
+           "| Scenario | Jobs/min measured | Jobs per month | Provider cost per job ($) |", "|---|---:|---:|---:|"] + md_jobs + [""]
 
     # sensitivity on measured Normal
     if "normal" in prov_summary:
@@ -209,9 +270,26 @@ def main() -> int:
         md.append(f"| {fleet} | break-even saving | {100 * fee / bill:.2f} | {fee:,.2f} | {fee:,.2f} | 0.00 | 1.0 |")
     md += ["", "Elastic billing: the invoice follows the monthly maximum of distinct VMs reporting (daily snapshots), so a "
            "customer whose fleet shrinks at low demand pays less the same month; what-if runs above the allowance cost $0.50.",
-           "Onboarding cost, and the alternatives (do nothing, spreadsheets, in-house tool, provider-native tool), use the "
-           "Assignment 2 assumptions recalculated in the report text with the measured saving above; this script does not "
-           "invent new inputs for them.", ""]
+           ""]
+    # Table 18 alternatives for the 50-VM customer, with the measured saving of our service
+    bill = EXAMPLE_VMS * EXAMPLE_PER_VM
+    best = statistics.fmean(by["S1+S3"]) if by.get("S1+S3") else 0.0
+    s2 = statistics.fmean(by["S2"]) if by.get("S2") else 0.0
+    s2s3 = statistics.fmean(by["S2+S3"]) if by.get("S2+S3") else 0.0
+    fee = billing.invoice("growth", EXAMPLE_VMS, 0).total_usd
+    md += ["## Customer view: alternatives for the 50-VM customer (Table 18, recalculated)", "",
+           f"Bill ${bill:,.0f}/month. Our saving uses the measured S1+S3 mean ({best:.2f} %, 10 seeds); costs of the other "
+           "options are the Assignment 2 assumptions, AWS Compute Optimizer pricing re-checked online (2026-12-21).", "",
+           "| Option | Monthly cost to customer | One-off | Saving it can deliver | Net monthly effect |", "|---|---:|---:|---|---:|",
+           f"| Do nothing | 0 | 0 | none (waste of about ${bill * 0.29:,.0f}/month at the 29 % survey rate) | 0 |",
+           f"| Engineer reviews spreadsheets monthly | 400 | 0 | same rules done by hand, no what-if; assume the measured {best:.1f} % | {bill * best / 100 - 400:,.0f} |",
+           f"| Build an in-house tool | 222 | 3,750 | similar once built | {bill * best / 100 - 222:,.0f} (after 3,750 up front) |",
+           f"| AWS Compute Optimizer (provider-native) | 0 basic / {0.25 * EXAMPLE_VMS:.2f} enhanced metrics | 0 | rightsizing only (assumed equal to our S2 alone, {s2:.2f} %); no schedules, no what-if | {bill * s2 / 100:,.0f} |",
+           f"| CloudWaste (Growth plan) | {fee:,.0f} | 200 | measured {best:.2f} % (S1+S3), risk 0.48 % | {bill * best / 100 - fee:,.0f} |",
+           "", f"Compute Optimizer is the strongest alternative on price (free). If it matched our rightsizing-only S2 "
+           f"({s2:.2f} %), CloudWaste's S2+S3 ({s2s3:.2f} %) would still save {s2s3 - s2:.2f} points more "
+           f"(${bill * (s2s3 - s2) / 100:,.0f}/month on this bill) for the ${fee:,.0f} fee - the schedule (S3) and the "
+           "what-if with risk are the difference. Compute Optimizer's real recommendations were not measured here.", ""]
 
     sess = sorted((ROOT / "results").glob("dashboard_sessions_*.csv"))
     if sess:

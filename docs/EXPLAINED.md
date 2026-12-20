@@ -239,8 +239,8 @@ availability probe (a script that calls `/health` 4 times per second and logs fa
 
 **Key results** (`docs/EXPERIMENT_RESULTS.md`). 12 scenario runs, 0 errors, 0 failed probes. Peak (5,000 VMs):
 1,497.5 samples/s, ingest p95 143 ms, up to 8 workers. Static Low layout under Peak load: 493 waiting jobs vs 119
-autoscaled. Ramp: 28.1 % cheaper than a fixed Peak layout (design claimed >= 50 %), under-provisioned 23.6 % of the time
-(target < 2 %), over-provisioning ratio 1.17 (target <= 1.3). Rolling update: 0 of 853 probes failed and the S2 result
+autoscaled. Ramp: 28.1 % cheaper than a fixed Peak layout (design claimed >= 50 %), under-provisioned 1.9 % of the time
+(target < 2 %), over-provisioning ratio 1.26 (target <= 1.3), using Table 12's definitions. Rolling update: 0 of 853 probes failed and the S2 result
 changed and changed back. Dashboard: 0.27 MB per extra session - CPU, not memory, limits it.
 
 **Three viva questions.**

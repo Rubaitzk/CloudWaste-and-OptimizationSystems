@@ -245,9 +245,9 @@ The owner asked to continue through all remaining stages without stopping (Stage
 - [x] Demo script, report draft, slides outline, screenshot checklist, evidence index
 
 **Known problems / honest gaps**
-- Targets missed and reported: dashboard full cold load 5.6 s (target 3 s); ramp under-provisioned time 23.6 %
+- Targets missed and reported: dashboard full cold load 5.6 s (target 3 s); (corrected 2026-12-21 with Table 12 definitions: ramp under-provisioned 1.9 %, met) - previously 23.6 %
   (target < 2 %); autoscaling saving 28.1 % (design >= 50 %).
-- Table 12 metric definitions re-stated (text not in repo) - team must check.
+- Table 12 definitions now taken from the Assignment 2 report (`docs/reference/`).
 - Screenshots and visual review not done (owner deferred them) - `docs/evidence/SCREENSHOT_CHECKLIST.md`.
 - starlette / pillow / tornado advisories left at pinned versions (framework upgrades) - `docs/evidence/security_scan.txt`.
 - The live DB holds many experiment tenants (kill-*, dash-*, ramp-*, scen-*); nothing was deleted.
