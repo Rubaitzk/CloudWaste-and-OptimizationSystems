@@ -1,0 +1,23 @@
+Machine specification for Cloud Resource Waste Detection & Optimization System experiments.
+Generated: 2026-12-20
+
+Host OS: Microsoft Windows [Version 10.0.22631.6199]
+Docker Desktop: 29.8.2, backend WSL2 (kernel 6.18.58.1-microsoft-standard-WSL2)
+Docker CPUs: 8
+Docker Total Memory: 7.627 GiB
+Docker Storage Driver: overlayfs
+Docker Root Dir: /var/lib/docker
+
+Python (host): 3.10.11
+Git: available (repo initialized, no remote yet)
+Make: NOT available -> cross-platform task runner `tasks.py` required
+
+Tooling:
+  docker compose: v5.5.1
+  pip-audit: not checked
+  docker scout: available (v1.25.0 plugin)
+
+Notes:
+- Experiments must be sized to 8 vCPU / 7.6 GB RAM available to Docker.
+- Windows lacks `cp`, `make`, `head` Unix utilities; use PowerShell or Python scripts.
+- Container names use COMPOSE_PROJECT_NAME=cloudwaste prefix.
