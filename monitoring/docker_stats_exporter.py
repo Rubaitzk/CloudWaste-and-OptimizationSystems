@@ -105,10 +105,13 @@ def main() -> int:
     a = ap.parse_args()
     start_http_server(a.port)
     print(f"docker-stats exporter on :{a.port} (project={PROJECT}, interval={a.interval}s)", flush=True)
+    last = None
     while True:
         try:
             n = collect()
-            print(f"collected {n} containers", flush=True)
+            if n != last:                         # log only when the container count changes (keeps the log quiet)
+                print(f"collected {n} containers", flush=True)
+                last = n
         except Exception as e:
             print(f"collect failed: {e}", flush=True)
         time.sleep(a.interval)

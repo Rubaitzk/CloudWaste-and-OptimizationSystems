@@ -14,7 +14,7 @@ if Path(__file__).resolve().parents[1].joinpath(".env").exists():
 
 ap = argparse.ArgumentParser(); ap.add_argument("--seconds", type=int, default=120); ap.add_argument("--out", default="results/probe.csv")
 ap.add_argument("--interval", type=float, default=0.5); a = ap.parse_args()
-API = os.getenv("API_URL", "http://localhost:8080")
+API = os.getenv("API_URL", f"http://localhost:{os.getenv('API_PORT', '8080')}")
 os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
 ok = bad = 0
 with open(a.out, "w", newline="") as f:
