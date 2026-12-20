@@ -171,8 +171,9 @@ def target_demo():
     rc = run(compose("up", "-d", "--build"))
     if rc.returncode == 0:
         seeded = target_seed()
-        if isinstance(seeded, int) and seeded != 0:
-            return seeded
+        seed_rc = seeded if isinstance(seeded, int) else getattr(seeded, "returncode", seeded)
+        if seed_rc:
+            return seed_rc
         print("Dashboard: http://localhost:8501   API docs: http://localhost:8080/docs")
     return rc
 

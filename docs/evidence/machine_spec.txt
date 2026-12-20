@@ -21,3 +21,112 @@ Notes:
 - Experiments must be sized to 8 vCPU / 7.6 GB RAM available to Docker.
 - Windows lacks `cp`, `make`, `head` Unix utilities; use PowerShell or Python scripts.
 - Container names use COMPOSE_PROJECT_NAME=cloudwaste prefix.
+
+Disk layout (read-only investigation, 2026-12-20; no prune or move executed)
+--------------------------------------------------------------------------
+Host filesystems (Get-PSDrive; values in GiB, Windows labels them GB):
+  C:  used 154.16  free 1.03 of 155.19   Windows system + Docker Desktop VHDX
+  D:  used  34.76  free 45.24 of  80.00   repo lives here
+  E:  used  40.68  free 149.32 of 190.00  recommended Docker disk-image target
+  C: free space fluctuated between 0.80 and 1.82 GB during repeated read-only checks;
+      treat the host as effectively out of space.
+
+Docker Desktop WSL2 disk images (Get-Item Length = host physical allocation):
+  C:\Users\rubai\AppData\Local\Docker\wsl\disk\docker_data.vhdx  11,760,828,416 B = 10.953 GiB
+  C:\Users\rubai\AppData\Local\Docker\wsl\main\ext4.vhdx             109,051,904 B =  0.102 GiB
+  Total Docker Desktop VHDX on C:                                                       11.055 GiB
+  WSL distro: docker-desktop (Running, WSL 2); WSL v3.0.5.0, kernel 6.18.58.1.
+  Inside the Postgres container `/dev/sdf` reports Size 1007G, Used 8.3G, Avail 948G: that is
+  the virtual ext4 filesystem limit, not host free space. The VHDX is dynamically allocated and
+  currently consumes 10.953 GiB on C:.
+
+`docker system df` summary (2026-12-20):
+  TYPE           TOTAL  ACTIVE  SIZE       RECLAIMABLE
+  Images         14     8       4.504 GB   1.851 GB (41%)
+  Containers     8      6       2.986 MB   20.48 kB (0%)
+  Local Volumes  4      4       2.346 GB   0 B (0%)
+  Build Cache    15     7       466.6 MB   44.99 MB
+
+`docker system df -v` images (SIZE as reported by Docker):
+  cloudwaste-worker:latest         fc25e419d0bc  411 MB   1 container
+  cloudwaste-api:latest            fe9e85457301  269 MB   1 container
+  cloudwaste-dashboard:latest      bfe5c666aec9  842 MB   1 container
+  cloudwaste-simulator:latest      51e6642ed6d2  195 MB   0 containers
+  python:3.12-slim                 d348349087e7  180 MB   0 containers
+  postgres:16                      ecbbbb045309  668 MB   1 container
+  mongo:7                          2e7d41a1f44c  1.2 GB   0 containers
+  redis:7-alpine                   7f7d30b7fdd0  58.5 MB  1 container
+  redis:7                          c6eabf748fc7  170 MB   1 container
+  postgres:15                      724292da1f2e  633 MB   1 container
+  nginx:latest                     6e23479198b9  240 MB   0 containers
+  ubuntu:latest                    c4a8d5503dfb  119 MB   0 containers
+  rabbitmq:3-management-alpine     606d8c0d6b3c  277 MB   0 containers
+  nginx:1.27-alpine                65645c7bb6a0  74.5 MB  1 container
+
+Local volumes (`docker system df -v`):
+  cloudwaste_pgdata                     2.388 GB   (Postgres data; largest)
+  synapselm_postgres_data              75.59 MB   (old project volume)
+  773feba5305e...                      89 B
+  bc793c040887...                      0 B
+  Postgres volume mountpoint inside Docker: /var/lib/docker/volumes/cloudwaste_pgdata/_data
+
+Postgres / pgdata contents at this snapshot:
+  metrics rows:                   7,943,520 (350-VM and 1,500-VM 14-day loads)
+  metrics table+indexes:  1,274,118,144 B = 1.274 GB (heap 542,490,624 B, indexes 730,742,784 B)
+  database size:          1,290,566,679 B = 1.29 GB
+  pg_wal:                   989,855,744 B = 0.99 GB (du: 966,664 KiB)
+  PGDATA du:                2,331,556 KiB = 2.22 GiB
+
+Build cache / pip cache:
+  Docker build cache: 466.6 MB total (15 entries); `docker buildx du --verbose` reports
+    Shared 287 MB, Private 179.7 MB, Reclaimable 154.5 MB.
+    Pip-install-related regular entries: 134.7 MB (earlier no-cache-dir install),
+    91.3 MB (current pip install step), 18.1 MB (earlier pip install); shared base layers
+    also appear (117.9 MB, 53.5 MB, 6.0 MB). Docker Desktop does not list a separate
+    exec.cachemount entry for the `/root/.cache/pip` mount; quote the 466.6 MB total.
+    Frontend image `docker/dockerfile:1` accounts for 44.99 MB.
+  Host pip cache (outside Docker): C:\Users\rubai\AppData\Local\pip\cache
+    806,550,583 B = 0.751 GiB (HTTP index 460.5 MB / 511 files; wheels 804 KB / 1 file).
+  Dangling Docker images: none at this snapshot (`docker image ls --filter dangling=true` empty).
+  Unused tagged images (not dangling, so `docker image prune` without `-a` will not remove them):
+    mongo:7 1.2 GB, postgres:15 633 MB, rabbitmq:3-management-alpine 277 MB,
+    nginx:latest 240 MB, redis:7 170 MB, ubuntu:latest 119 MB.
+
+Repository and write paths:
+  Repo root:    D:\Hackathons\CloudWaste-and-OptimizationSystems
+  Repo size:    602,245 B (~0.57 MiB; 269 files including .git 159,294 B)
+  results/:     D:\Hackathons\CloudWaste-and-OptimizationSystems\results
+                (tools/seed_db.py uses ROOT/results; experiments/run_scenario.py uses
+                Path("results") relative to the current working directory, so run it from
+                the repo root to keep outputs on D:). Currently 10,913 B / 7 files.
+  DB + future Prometheus/Grafana data: inside the Docker VHDX (currently C:, recommended E:).
+  Bulk-load data: tools/seed_db.py streams COPY directly into Postgres; no intermediate
+                bulk data file is written. Only results/seed_db_<timestamp>.json is written
+                to the repo results/ directory.
+  Exports/downloads: dashboard CSV is an in-memory Streamlit download (browser download
+                directory; default C:\Users\rubai\Downloads has 954.5 MB and sits on C:).
+                Stage 3 PDF / Stage 4 tenant-export ZIP endpoints are not implemented yet;
+                plan to stream them to browser downloads or explicit D:/E: paths, and move
+                the browser download directory off C: before using exports.
+
+Storage estimates for remaining stages (projections, not measurements):
+  Inputs: measured 160.4 B per metrics row (table+indexes), 288 samples/day/VM,
+          4,032 rows per VM per 14 days; observed WAL ~0.99 GB at current 1.29 GB DB.
+  Stage 1 - 14-day bulk loads:
+    350 VMs:   1,411,200 rows -> ~0.23 GB metrics+indexes (measured delta 0.223 GB)
+    1,500 VMs: 6,048,000 rows -> ~0.97 GB metrics+indexes (measured delta 0.967 GB)
+    5,000 VMs: 20,160,000 rows -> ~3.23 GB metrics+indexes (projection; allow ~4.5-5 GB
+               PGDATA+WAL during/after the load). If all three histories are kept in one
+               DB: 27.62 M rows -> ~4.43 GB metrics+indexes; allow ~6-8 GB VHDX growth.
+  Stages 2-4: strategy eval / dashboard / rollups / exports / tests -> ~0.5-2 GB total.
+  Stage 5 monitoring: cap Prometheus retention at 15 days. At ~25 scrape targets x
+    ~300 series at 15 s (~500 samples/s) and ~1.5 B/sample, TSDB ~65 MB/day -> ~1 GB
+    for 15 days; allow 2-5 GB for Prometheus/cAdvisor/Grafana plus exported CSVs.
+  Stage 6 autoscaler: scaling CSV and logs <0.1 GB.
+  Stage 7 experiments: current raw JSON 3.7-4.7 KB for 60 VMs x 3 ticks; projected
+    0.5-5 MB per full run; ~18-30 runs plus probe CSVs, logs, Prometheus exports and
+    charts -> allow 2-5 GB on the repo drive (D: already has 45.24 GB free).
+  Stages 8-10: economics, docs, charts, backups, demo archive -> <1 GB.
+  Overall target: Docker data disk may grow from 11.06 GB to ~20-23 GB; allocate ~30 GB
+    on E: (149.32 GB free). Keep >=10 GB free on both Docker and repo drives.
+
