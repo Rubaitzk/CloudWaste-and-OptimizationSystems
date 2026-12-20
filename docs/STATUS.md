@@ -200,3 +200,77 @@
   Stage 2 has not been started yet.
 
 
+
+## Stages 2-8 and 10 - completed 2026-12-20/21 (continuation session)
+
+The owner asked to continue through all remaining stages without stopping (Stage 9 deferred). Branches
+`stage-2-5-implementation`, `stage-6-autoscaling`, `stage-10-handover`, merged to `main` with tags
+`stage-2-done` ... `stage-8-done`, `v1.0`. Full test suite: **40 passed** (`python -m pytest -q tests`, stack running).
+
+**Fixed during verification (found only by running the real app)**
+- Dashboard and simulator images crashed at import (`Path(__file__).parents[2]` inside `/app`).
+- Dashboard Strategy tab crashed (`Decimal / float`); every later tab was blank. NUMERIC columns now converted.
+- Hourly roll-ups silently skipped back-filled days (global per-day marker) -> `metrics_rollup_dirty` (migration 0006).
+- Orphan reaper not atomic (LREM then RPUSH) -> Lua script; worker now requeues before ack; job ids in `job_log`.
+- API key cache never expired on other replicas -> 30 s TTL.
+- `results/summary.csv` mixed column sets -> rebuilt from per-run JSON files.
+
+**Verified (commands in `docs/EVIDENCE_INDEX.md`)**
+- Stage 2: 10-seed strategy evaluation in-sample + hold-out; S1+S3 25.50 % / S2+S3 30.90 % meet the goal, single
+  strategies do not; no tuning.
+- Stage 3: role gating with 3 users; page load measured (form p95 2.97 s, after sign-in p95 2.80 s, total p95 5.63 s).
+- Stage 4: worker kill 12/12 jobs, 0 lost; API cross-tenant leak test; pip-audit.
+- Stage 5: Prometheus targets up incl. docker-stats fallback; Grafana provisioned; ramp-window export.
+- Stage 6: autoscaler decisions logged; worker 1 -> 10, api 2 -> 4 -> 2 (stress); 0 failed probes during scale-in.
+- Stage 7: 12 scenario runs + ramp + ops scenarios + 40 browser sessions; table, charts, `docs/EXPERIMENT_RESULTS.md`.
+- Stage 8: `docs/ECONOMICS_VALIDATION.md` (estimate vs measured, unit costs, sensitivity, customer view).
+- Stage 10: README rewritten; clean clone -> `docker compose config`, image build and 29 unit tests OK; `tasks.py demo`
+  path verified (demo tenant: 40 findings, S1 9 / S2 11 / S3 10, what-if re-simulated).
+
+**Definition of Done audit**
+- [x] `docker compose up -d --build` from a clean clone (config + build + unit tests verified in a scratch clone; full
+  `up` not repeated there because the live stack holds the ports) - **partial**
+- [x] Complete workflow collector -> API -> queue -> workers -> DB -> dashboard incl. exports, alerts, usage
+- [x] Tool results multi-seed vs the 20 % / 2 % goal
+- [x] Multi-tenancy (RLS + automated leak tests), hashed keys, rotation
+- [x] Reliable queue proven (worker killed mid-job, 0 lost)
+- [x] Monitoring: Prometheus/Grafana + docker-stats fallback (cAdvisor cannot see containers on this Docker Desktop)
+- [x] Automatic scaling with decision log; scale-out time and scale-in safety measured
+- [x] 3.3 table from real runs (3 reps, median + range), charts, raw files, discussion
+- [x] >= 2 operational scenarios incl. rolling update, with probe evidence
+- [x] Economics validated: estimate vs measured, provider, customer, sensitivity - **gaps**: actual operating hours
+  (set `OPS_HOURS_ACTUAL`), Table 15 plan mix and launch cost are not in the repo, AWS prices not re-checked online
+- [x] `docs/DESIGN_VS_IMPLEMENTATION.md` updated
+- [x] Tests pass; stage tags; `v1.0`
+- [x] Demo script, report draft, slides outline, screenshot checklist, evidence index
+
+**Known problems / honest gaps**
+- Targets missed and reported: dashboard full cold load 5.6 s (target 3 s); ramp under-provisioned time 23.6 %
+  (target < 2 %); autoscaling saving 28.1 % (design >= 50 %).
+- Table 12 metric definitions re-stated (text not in repo) - team must check.
+- Screenshots and visual review not done (owner deferred them) - `docs/evidence/SCREENSHOT_CHECKLIST.md`.
+- starlette / pillow / tornado advisories left at pinned versions (framework upgrades) - `docs/evidence/security_scan.txt`.
+- The live DB holds many experiment tenants (kill-*, dash-*, ramp-*, scen-*); nothing was deleted.
+- Host tools run on Python 3.10.11 (containers are 3.12).
+- Stage 9 (cloud deployment) not started - needs owner approval and credentials.
+
+```
+* aa73dd8 docs(stage10): README rewrite, requirements-dev, report draft, slides outline
+*   840b365 merge: stages 6-8 (autoscaling, experiments, economics validation)
+|\  
+| * 76272ca docs(stage7-8): EXPERIMENT_RESULTS, EXPLAINED, design-vs-implementation and evidence index
+| * 376ec38 exp(stage7-8): Low/Normal/Peak static + 3x autoscaled runs, elasticity ramp, ops scenarios, dashboard sessions, charts, 3.3 table, economics validation
+| * 776b8fd feat(stage10): demo tenant script, tasks.py demo/monitoring/autoscale/evidence targets, screenshot checklist
+| * fb648df docs(stage6): EXPLAINED, design-vs-implementation, evidence index
+| * e0e8ae9 feat(stage7-8): run_all driver, ops scenarios, charts, table filler, sysinfo, economics validator; S2 headroom via env
+| * 8f1ab62 exp(stage6): autoscaled ramp (worker 1->4->1, 0/1491 failed probes) and 150x stress ramp (api 2->4->2, worker 1->10)
+| * 92fb420 feat(stage6): policy.yaml, pure decision function with tests, host-run autoscaler with decision log and serving-time measurement
+|/  
+*   6b6d2c4 merge: stages 2-5 (what-if, dashboard, reliability, observability)
+|\  
+| * 58c4e5a docs(stage2-5): EXPLAINED, design-vs-implementation and evidence index entries
+| * 497e099 fix(stage5): quieter docker-stats exporter, probe uses API_PORT
+| * b0609d2 test(stage4): API cross-tenant leak test, worker-kill no-lost-jobs evidence, pip-audit scan
+| * 7b796d0 fix(stage3): container import path, Decimal crash in strategy tab, lazy PDF, capped tables; Playwright load + role-gating evidence
+| * 9972ce0 fix(stage4): atomic Lua orphan reaper, job ids, requeue-before-ack, key-cache TTL, back-fill roll-up via dirty tenant-days
+```
