@@ -122,3 +122,19 @@ $ docker compose down -v && docker compose up -d --build
 Build: dashboard CACHED, api/worker rebuilt in ~40 s using the BuildKit pip cache, all containers started.
 $ curl -s http://localhost:8081/health
 {"status":"ok","host":"3dd15822df5e","version":"1.0"}
+
+Then the README seed command exactly as written:
+$ docker compose --profile sim run --rm simulator --tenants 3 --vms-per-tenant 40 --backfill-days 14 --tick-seconds 30 --ticks 10
+(exit 0, 13 analyze jobs in job_log)
+tenants|3   vms|120   metrics|485040   findings|120   recs|69   jobs|13
+findings: idle|16  over-provisioned|40  right-sized|52  under-provisioned|12
+recommendations: S1|18|2102.40  S2|31|3924.48  S3|20|1937.21   (identical to the first run)
+
+Dashboard AppTest after the reset: metrics [('VMs monitored','40'), ('Monthly compute cost','$6,938'),
+('Cost of idle + over-provisioned VMs','$3,013'), ('S1 potential saving','$771'), ('Samples stored (this tenant)','161680'),
+('Jobs waiting in queue','0')], tabs 4, exceptions none.  pytest: 7 passed.
+run_scenario low re-run after reset: 19.7 s, 0 errors, containers {nginx 1, dashboard 1, worker 1, api 1, postgres 1, redis 1}.
+
+Note (bug hit and fixed during this verification): the first re-run of run_scenario hung because .env was loaded AFTER
+`import simulator` (the simulator reads API_URL at import time), so ingest posts went to localhost:8080 (the MiniTool agent)
+while tenant creation went to 8081. Fixed in commit f447ab6: `.env` is loaded before importing the simulator.
