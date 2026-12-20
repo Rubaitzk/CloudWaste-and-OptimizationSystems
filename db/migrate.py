@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import psycopg
+from psycopg import sql
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 LOCK_KEY = 424243
@@ -45,12 +46,23 @@ def run_migrations(database_url_: str | None = None) -> list[str]:
                     conn.execute(sql)
                     conn.execute("INSERT INTO schema_migrations(version) VALUES (%s)", (version,))
                 applied.append(version)
+            _sync_app_role(conn)
         finally:
             try:
                 conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK_KEY,))
             except Exception:
                 pass
     return applied
+
+
+def _sync_app_role(conn) -> None:
+    """Give the non-superuser application role a login password from CW_APP_PASSWORD after migrations create it."""
+    pw = os.getenv("CW_APP_PASSWORD")
+    if not pw:
+        return
+    role = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = 'cw_app'").fetchone()
+    if role:
+        conn.execute(sql.SQL("ALTER ROLE cw_app WITH LOGIN PASSWORD {}").format(sql.Literal(pw)))
 
 
 def main() -> int:

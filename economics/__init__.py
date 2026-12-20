@@ -1,0 +1,1 @@
+"""CloudWaste economics package."""

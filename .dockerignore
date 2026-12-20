@@ -7,7 +7,6 @@ docs
 results
 tests
 experiments
-economics
 tools
 __pycache__
 *.pyc
