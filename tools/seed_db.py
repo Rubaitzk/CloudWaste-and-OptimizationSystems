@@ -74,11 +74,10 @@ def _copy_vm_batch(url: str, tid: int, items: list[tuple[int, dict]], ts_list, t
     with psycopg.connect(url) as conn:
         with conn.cursor() as cur:
             for idx, vm in items:
-                rnd = random.Random(seed * 100000 + tid * 1000 + idx)
                 vm_id = vm["vm_id"]
                 lines = []
                 for i in range(steps):
-                    c, m = sim.sample(vm, ts_list[i], rnd)
+                    c, m = sim.sample(vm, ts_list[i])
                     lines.append(f"{tid}\t{vm_id}\t{ts_iso[i]}\t{c}\t{m}")
                 # rotate the insertion order per VM: spreads concurrent COPYs across the (tenant_id, ts) index pages
                 # (the generated rows and the RNG sequence are unchanged)
@@ -138,6 +137,11 @@ def main() -> int:
             with conn.cursor() as cur:
                 _copy_lines(cur, "COPY vms (tenant_id, vm_id, instance_type, env, owner) FROM STDIN",
                             [f"{tid}\t{v['vm_id']}\t{v['instance_type']}\t{v['env']}\t{v['owner']}" for v in fleet])
+                _copy_lines(
+                    cur,
+                    "COPY vm_model (tenant_id, vm_id, seed, profile, need_cpu, need_mem, phase) FROM STDIN",
+                    [f"{tid}\t{v['vm_id']}\t{v['seed']}\t{v['profile']}\t{v['need_cpu']}\t{v['need_mem']}\t{v['phase']}" for v in fleet],
+                )
             conn.commit()
             tenants.append((tid, fleet))
 
