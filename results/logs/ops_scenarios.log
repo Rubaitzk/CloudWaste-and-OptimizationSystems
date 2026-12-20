@@ -1,0 +1,163 @@
+{
+  "scenario": "kill one of two api replicas",
+  "killed": "d19a45feee2f",
+  "killed_at_offset_s": 13,
+  "seconds_until_reconcile_started": 20.3,
+  "seconds_to_restore_replica": 0.5,
+  "probe_file": "probe_ops_kill_api_20261220T193301Z.csv",
+  "probe_requests": 206,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "01681df6a70a",
+    "d19a45feee2f"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ops_kill_api_20261220T193301Z.json
+{
+  "scenario": "rolling update v1.0 -> v1.1 (S2 headroom 1.20 -> 1.25) and rollback",
+  "tenant": 22,
+  "seconds_update": 31.6,
+  "seconds_rollback": 30.5,
+  "api_steps": [
+    {
+      "step": 1,
+      "replaced": "d19a45feee2f",
+      "seconds": 7.4
+    },
+    {
+      "step": 2,
+      "replaced": "01681df6a70a",
+      "seconds": 7.6
+    }
+  ],
+  "worker_steps": [
+    {
+      "step": 1,
+      "replaced": "54afb4da9f5d",
+      "seconds": 7.7
+    },
+    {
+      "step": 2,
+      "replaced": "5da0eebc09b1",
+      "seconds": 8.1
+    }
+  ],
+  "rollback_api_steps": [
+    {
+      "step": 1,
+      "replaced": "1ebbf44067d9",
+      "seconds": 7.3
+    },
+    {
+      "step": 2,
+      "replaced": "7773529d177b",
+      "seconds": 7.1
+    }
+  ],
+  "rollback_worker_steps": [
+    {
+      "step": 1,
+      "replaced": "ca0bae8122fc",
+      "seconds": 7.8
+    },
+    {
+      "step": 2,
+      "replaced": "04efe53286cc",
+      "seconds": 7.4
+    }
+  ],
+  "s2_before_v1_0": {
+    "s2_vms": 0,
+    "s2_saving_usd": 0.0
+  },
+  "s2_after_v1_1": {
+    "s2_vms": 0,
+    "s2_saving_usd": 0.0
+  },
+  "s2_after_rollback_v1_0": {
+    "s2_vms": 0,
+    "s2_saving_usd": 0.0
+  },
+  "probe_file": "probe_ops_rolling_update_20261220T193301Z.csv",
+  "probe_requests": 866,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "01681df6a70a",
+    "1ebbf44067d9",
+    "31795679d839",
+    "7773529d177b",
+    "d19a45feee2f",
+    "fc6f7a8c236d"
+  ],
+  "versions_seen": [
+    "1.0",
+    "1.1"
+  ]
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ops_rolling_update_20261220T193301Z.json
+{
+  "scenario": "pg_dump -Fc of the live DB, pg_restore into a scratch DB",
+  "seconds_backup": 28.1,
+  "backup_bytes": 125306250,
+  "seconds_restore": 58.0,
+  "row_counts": {
+    "cloudwaste": {
+      "tenants": 876,
+      "vms": 45420,
+      "metrics": 13267570,
+      "metrics_hourly": 517380,
+      "findings": 45220
+    },
+    "cloudwaste_restore": {
+      "tenants": 876,
+      "vms": 45420,
+      "metrics": 13267570,
+      "metrics_hourly": 517380,
+      "findings": 45220
+    }
+  },
+  "counts_match": true,
+  "probe_file": "probe_ops_backup_restore_20261220T193301Z.csv",
+  "probe_requests": 112,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "31795679d839",
+    "fc6f7a8c236d"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ops_backup_restore_20261220T193301Z.json
+{
+  "scenario": "docker compose restart postgres (single DB node)",
+  "seconds_restart_command": 0.7,
+  "seconds_until_api_db_path_ok": 1.4,
+  "note": "probe hits /health, which does not touch the DB; the DB path is checked with an authenticated request (401 = key lookup in Postgres succeeded)",
+  "probe_file": "probe_ops_postgres_restart_20261220T193301Z.csv",
+  "probe_requests": 214,
+  "probe_failed": 1,
+  "availability_pct": 99.533,
+  "first_failure": "00:40:06",
+  "last_failure": "00:40:06",
+  "hosts_seen": [
+    "31795679d839",
+    "fc6f7a8c236d"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ops_postgres_restart_20261220T193301Z.json

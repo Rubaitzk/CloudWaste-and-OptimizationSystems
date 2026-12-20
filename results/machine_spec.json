@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-12-20T17:46:09+00:00",
+  "host_os": "Windows-10-10.0.22631-SP0",
+  "host_cpu": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "host_logical_cpus": 8,
+  "python": "3.10.11",
+  "docker_server": "29.8.2",
+  "docker_os": "Docker Desktop (containerized)",
+  "docker_cpus": 8,
+  "docker_mem_gib": 7.63,
+  "docker_storage_driver": "overlayfs",
+  "compose": "5.5.1",
+  "disk_free_gb": {
+    "C:\\": 19.7,
+    "D:\\": 48.6,
+    "E:\\": 147.5
+  },
+  "git_commit": "6b6d2c4"
+}

@@ -1,0 +1,51 @@
+view,scenario,line,design,measured,delta,explanation
+provider,low,compute,192.72,192.72,0.0,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 1} -> 2.00 nodes (design 2.0); DB instance unchanged"
+provider,low,storage,4.35,4.35,0.0,measured 0.49 GB/month of samples at 162 B/row vs design 20 GB allocated
+provider,low,network,55.57,55.57,0.0,design value (no real egress measured locally)
+provider,low,operations,300,300,0,design 30 h x $10
+provider,low,other,57.78,57.78,0.0,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
+provider,low,total,610.41,610.41,0.0,sum
+provider,low,profit,394.59,394.59,0.0,"design revenue $1,005 minus total"
+provider,low,margin_pct,39.3,39.3,0.0,profit / revenue
+provider,normal,compute,435.08,400.04,-35.04,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 1} -> 2.00 nodes (design 2.5); DB instance unchanged"
+provider,normal,storage,6.83,6.83,0.0,measured 2.10 GB/month of samples at 162 B/row vs design 20 GB allocated
+provider,normal,network,98.31,98.31,0.0,design value (no real egress measured locally)
+provider,normal,operations,600,600,0,design 60 h x $10
+provider,normal,other,179.35,177.6,-1.75,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
+provider,normal,total,1319.57,1282.77,-36.79,sum
+provider,normal,profit,2658.43,2695.23,36.79,"design revenue $3,978 minus total"
+provider,normal,margin_pct,66.8,67.8,0.9,profit / revenue
+provider,peak,compute,1000.1,789.86,-210.24,"measured median mean replicas {'api': 2, 'worker': 4.8, 'dashboard': 1} -> 2.00 nodes (design 5.0); DB instance unchanged"
+provider,peak,storage,19.82,19.82,0.0,measured 7.02 GB/month of samples at 162 B/row vs design 50 GB allocated
+provider,peak,network,148.67,148.67,0.0,design value (no real egress measured locally)
+provider,peak,operations,1000,1000,0,design 100 h x $10
+provider,peak,other,512.93,502.42,-10.51,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
+provider,peak,total,2681.52,2460.77,-220.75,sum
+provider,peak,profit,10168.48,10389.23,220.75,"design revenue $12,850 minus total"
+provider,peak,margin_pct,79.1,80.9,1.7,profit / revenue
+provider,low,cost_per_vm,1.75,1.744,-0.006,total / VMs
+provider,low,cost_per_1000_samples,0.202,0.2019,-0.0001,"total / (VMs x 8,640 samples / 1,000)"
+provider,low,break_even_vms,,209,,VMs at the scenario's revenue per VM needed to cover the measured cost
+provider,normal,cost_per_vm,0.88,0.855,-0.025,total / VMs
+provider,normal,cost_per_1000_samples,0.102,0.099,-0.003,"total / (VMs x 8,640 samples / 1,000)"
+provider,normal,break_even_vms,,453,,VMs at the scenario's revenue per VM needed to cover the measured cost
+provider,peak,cost_per_vm,0.54,0.492,-0.048,total / VMs
+provider,peak,cost_per_1000_samples,0.062,0.057,-0.005,"total / (VMs x 8,640 samples / 1,000)"
+provider,peak,break_even_vms,,833,,VMs at the scenario's revenue per VM needed to cover the measured cost
+sensitivity,normal,measured base,,1282.77,2695.23,total cost; delta column = profit
+sensitivity,normal,VMs +20 %,,1306.64,3466.96,total cost; delta column = profit
+sensitivity,normal,VMs -20 %,,1258.91,1923.49,total cost; delta column = profit
+sensitivity,normal,price +15 %,,1300.67,3274.03,total cost; delta column = profit
+sensitivity,normal,price -15 %,,1264.87,2116.43,total cost; delta column = profit
+sensitivity,normal,AWS prices +15 %,,1362.34,2615.66,total cost; delta column = profit
+sensitivity,normal,AWS prices -15 %,,1203.21,2774.79,total cost; delta column = profit
+customer,Assignment 1 40-VM fleet,S1,,769.04,,net benefit at measured saving 13.48 %
+customer,Assignment 1 40-VM fleet,S2,,1189.47,,net benefit at measured saving 20.00 %
+customer,Assignment 1 40-VM fleet,S3,,814.69,,net benefit at measured saving 14.19 %
+customer,Assignment 1 40-VM fleet,S1+S3,,1544.01,,net benefit at measured saving 25.50 %
+customer,Assignment 1 40-VM fleet,S2+S3,,1892.43,,net benefit at measured saving 30.90 %
+customer,50-VM example customer,S1,,960.06,,net benefit at measured saving 13.48 %
+customer,50-VM example customer,S2,,1485.0,,net benefit at measured saving 20.00 %
+customer,50-VM example customer,S3,,1017.05,,net benefit at measured saving 14.19 %
+customer,50-VM example customer,S1+S3,,1927.67,,net benefit at measured saving 25.50 %
+customer,50-VM example customer,S2+S3,,2362.69,,net benefit at measured saving 30.90 %

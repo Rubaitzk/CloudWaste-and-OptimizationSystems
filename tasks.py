@@ -2,7 +2,7 @@
 
 Usage:  python tasks.py <target> [extra args...]
 Targets: up, down, reset, logs, seed, seed-db, test, scale-low, scale-normal, scale-peak, ps, demo,
-         hooks, check-secrets, disk
+         monitoring, autoscale, evidence, hooks, check-secrets, disk
 """
 import os
 import shutil
@@ -167,15 +167,46 @@ def target_disk():
 
 
 def target_demo():
+    """Start the stack, create a demo tenant (40 VMs x 14 days, 3 role users, one what-if) and open the URLs."""
     ensure_env()
     rc = run(compose("up", "-d", "--build"))
+    if rc.returncode != 0:
+        return rc
+    rc = run([sys.executable, "scripts/demo_tenant.py", *sys.argv[2:]])
     if rc.returncode == 0:
-        seeded = target_seed()
-        seed_rc = seeded if isinstance(seeded, int) else getattr(seeded, "returncode", seeded)
-        if seed_rc:
-            return seed_rc
-        print("Dashboard: http://localhost:8501   API docs: http://localhost:8080/docs")
+        print("Dashboard: http://localhost:8501   credentials: results/demo_credentials.txt")
+        if "--no-browser" not in sys.argv:
+            import webbrowser
+            webbrowser.open("http://localhost:8501")
     return rc
+
+
+def target_monitoring():
+    """Start Prometheus/Grafana/cAdvisor; the host docker-stats exporter must run alongside (see monitoring/)."""
+    rc = run(compose("--profile", "monitoring", "up", "-d"))
+    print("Grafana http://localhost:3000  Prometheus http://localhost:9090\n"
+          "Per-container CPU/memory on Docker Desktop: python monitoring/docker_stats_exporter.py --port 9101")
+    return rc
+
+
+def target_autoscale():
+    """Run the autoscaler in experiment mode (extra args pass through, e.g. --dry-run)."""
+    return run([sys.executable, "autoscaler/autoscaler.py", "--experiment", *sys.argv[2:]])
+
+
+def target_evidence():
+    """Zip results/, docs/ and figures into evidence_<date>.zip (raw_*.json and credentials excluded)."""
+    import zipfile
+    from datetime import date
+    out = ROOT / f"evidence_{date.today().isoformat()}.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        for folder in ("results", "docs"):
+            for p in sorted((ROOT / folder).rglob("*")):
+                rel = p.relative_to(ROOT)
+                if p.is_file() and not p.name.startswith("raw_") and p.name != "demo_credentials.txt" and "stages" not in rel.parts:
+                    zf.write(p, rel.as_posix())
+    print(f"wrote {out}")
+    return 0
 
 
 TARGETS = {
@@ -191,6 +222,9 @@ TARGETS = {
     "scale-peak": target_scale_peak,
     "ps": target_ps,
     "demo": target_demo,
+    "monitoring": target_monitoring,
+    "autoscale": target_autoscale,
+    "evidence": target_evidence,
     "hooks": target_hooks,
     "check-secrets": target_check_secrets,
     "disk": target_disk,

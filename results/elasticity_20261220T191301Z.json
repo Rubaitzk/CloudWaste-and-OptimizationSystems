@@ -1,0 +1,84 @@
+{
+  "ramp": "ramp_20261220T191301Z_timeseries.csv",
+  "samples": 106,
+  "sample_interval_s": 7.2,
+  "scale_out_events": 9,
+  "scale_in_events": 4,
+  "scale_out_times": [
+    {
+      "service": "worker",
+      "breach_to_decision_s": 0.07,
+      "decision_to_serving_s": 2.79,
+      "breach_to_serving_s": 2.86
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 0.11,
+      "decision_to_serving_s": 4.82,
+      "breach_to_serving_s": 4.93
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.92,
+      "decision_to_serving_s": 5.04,
+      "breach_to_serving_s": 15.96
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.57,
+      "decision_to_serving_s": 4.47,
+      "breach_to_serving_s": 15.04
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.05,
+      "decision_to_serving_s": 5.03,
+      "breach_to_serving_s": 15.08
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.69,
+      "decision_to_serving_s": 5.85,
+      "breach_to_serving_s": 16.54
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 9.93,
+      "decision_to_serving_s": 6.44,
+      "breach_to_serving_s": 16.37
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.67,
+      "decision_to_serving_s": 8.19,
+      "breach_to_serving_s": 18.86
+    },
+    {
+      "service": "worker",
+      "breach_to_decision_s": 10.98,
+      "decision_to_serving_s": 8.39,
+      "breach_to_serving_s": 19.37
+    }
+  ],
+  "worker_breach_to_serving_s_median": 15.96,
+  "api_breach_to_serving_s_median": null,
+  "probe_requests": 1480,
+  "probe_failed_total": 0,
+  "probe_failed_during_scale_in": 0,
+  "under_provisioned_time_pct": 23.6,
+  "over_provisioning_ratio": 1.17,
+  "worker_cpu_util_pct_of_provisioned": {
+    "p10": 0.4,
+    "median": 12.8,
+    "p90": 99.1
+  },
+  "max_replicas": {
+    "api": 2,
+    "worker": 10,
+    "dashboard": 1
+  },
+  "compute_cost_autoscaled_usd": 0.0584,
+  "compute_cost_static_peak_layout_usd": 0.0812,
+  "saving_vs_static_peak_pct": 28.1,
+  "note": "costs: EC2 m5.large equivalents from the memory rule (min 2 nodes), only for the ramp's duration"
+}

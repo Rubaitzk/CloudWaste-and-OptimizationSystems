@@ -1,0 +1,21 @@
+static low: api=6 worker=10
+autoscaled low rep 1
+autoscaled low rep 2
+autoscaled low rep 3
+static normal: api=2 worker=3
+autoscaled normal rep 1
+autoscaled normal rep 2
+autoscaled normal rep 3
+static peak: api=2 worker=1
+autoscaled peak rep 1
+autoscaled peak rep 2
+Traceback (most recent call last):
+  File "D:\Hackathons\CloudWaste-and-OptimizationSystems\experiments\run_all.py", line 91, in <module>
+    raise SystemExit(main())
+  File "D:\Hackathons\CloudWaste-and-OptimizationSystems\experiments\run_all.py", line 60, in main
+    layout(2, 1)
+  File "D:\Hackathons\CloudWaste-and-OptimizationSystems\experiments\run_all.py", line 28, in layout
+    subprocess.run(["docker", "compose", "up", "-d", "--no-recreate", "--scale", f"api={api}", "--scale", f"worker={worker}",
+  File "C:\py310\lib\subprocess.py", line 526, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'compose', 'up', '-d', '--no-recreate', '--scale', 'api=2', '--scale', 'worker=1', 'api', 'worker']' returned non-zero exit status 1.
