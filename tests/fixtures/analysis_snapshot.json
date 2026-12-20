@@ -1,0 +1,23 @@
+{
+  "vms": 40,
+  "classifications": {
+    "idle": 9,
+    "over-provisioned": 10,
+    "right-sized": 15,
+    "under-provisioned": 6
+  },
+  "strategies": {
+    "S1": {
+      "recommendations": 6,
+      "monthly_saving": 770.88
+    },
+    "S2": {
+      "recommendations": 12,
+      "monthly_saving": 1752.0
+    },
+    "S3": {
+      "recommendations": 9,
+      "monthly_saving": 810.92
+    }
+  }
+}
