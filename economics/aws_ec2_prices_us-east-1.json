@@ -1,0 +1,304 @@
+{
+ "region": "us-east-1",
+ "os": "Linux",
+ "pricing": "on-demand",
+ "source": "AWS pricing page data (b0.p.awsstatic.com meteredUnitMaps ec2-ondemand-without-sec-sel)",
+ "published": "2026-12-19T00:55:51Z",
+ "retrieved": "2026-12-21",
+ "instances": [
+  {
+   "instance_type": "c5.large",
+   "family": "c5",
+   "vcpu": 2,
+   "mem_gb": 4.0,
+   "hourly_usd": 0.085
+  },
+  {
+   "instance_type": "c5.xlarge",
+   "family": "c5",
+   "vcpu": 4,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.17
+  },
+  {
+   "instance_type": "c5.2xlarge",
+   "family": "c5",
+   "vcpu": 8,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.34
+  },
+  {
+   "instance_type": "c5.4xlarge",
+   "family": "c5",
+   "vcpu": 16,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.68
+  },
+  {
+   "instance_type": "c6i.large",
+   "family": "c6i",
+   "vcpu": 2,
+   "mem_gb": 4.0,
+   "hourly_usd": 0.085
+  },
+  {
+   "instance_type": "c6i.xlarge",
+   "family": "c6i",
+   "vcpu": 4,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.17
+  },
+  {
+   "instance_type": "c6i.2xlarge",
+   "family": "c6i",
+   "vcpu": 8,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.34
+  },
+  {
+   "instance_type": "c6i.4xlarge",
+   "family": "c6i",
+   "vcpu": 16,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.68
+  },
+  {
+   "instance_type": "c7g.medium",
+   "family": "c7g",
+   "vcpu": 1,
+   "mem_gb": 2.0,
+   "hourly_usd": 0.0363
+  },
+  {
+   "instance_type": "c7g.large",
+   "family": "c7g",
+   "vcpu": 2,
+   "mem_gb": 4.0,
+   "hourly_usd": 0.0725
+  },
+  {
+   "instance_type": "c7g.xlarge",
+   "family": "c7g",
+   "vcpu": 4,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.145
+  },
+  {
+   "instance_type": "c7g.2xlarge",
+   "family": "c7g",
+   "vcpu": 8,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.29
+  },
+  {
+   "instance_type": "c7g.4xlarge",
+   "family": "c7g",
+   "vcpu": 16,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.58
+  },
+  {
+   "instance_type": "m5.large",
+   "family": "m5",
+   "vcpu": 2,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.096
+  },
+  {
+   "instance_type": "m5.xlarge",
+   "family": "m5",
+   "vcpu": 4,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.192
+  },
+  {
+   "instance_type": "m5.2xlarge",
+   "family": "m5",
+   "vcpu": 8,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.384
+  },
+  {
+   "instance_type": "m5.4xlarge",
+   "family": "m5",
+   "vcpu": 16,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.768
+  },
+  {
+   "instance_type": "m6i.large",
+   "family": "m6i",
+   "vcpu": 2,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.096
+  },
+  {
+   "instance_type": "m6i.xlarge",
+   "family": "m6i",
+   "vcpu": 4,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.192
+  },
+  {
+   "instance_type": "m6i.2xlarge",
+   "family": "m6i",
+   "vcpu": 8,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.384
+  },
+  {
+   "instance_type": "m6i.4xlarge",
+   "family": "m6i",
+   "vcpu": 16,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.768
+  },
+  {
+   "instance_type": "m7g.medium",
+   "family": "m7g",
+   "vcpu": 1,
+   "mem_gb": 4.0,
+   "hourly_usd": 0.0408
+  },
+  {
+   "instance_type": "m7g.large",
+   "family": "m7g",
+   "vcpu": 2,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.0816
+  },
+  {
+   "instance_type": "m7g.xlarge",
+   "family": "m7g",
+   "vcpu": 4,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.1632
+  },
+  {
+   "instance_type": "m7g.2xlarge",
+   "family": "m7g",
+   "vcpu": 8,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.3264
+  },
+  {
+   "instance_type": "m7g.4xlarge",
+   "family": "m7g",
+   "vcpu": 16,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.6528
+  },
+  {
+   "instance_type": "m7i.large",
+   "family": "m7i",
+   "vcpu": 2,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.1008
+  },
+  {
+   "instance_type": "m7i.xlarge",
+   "family": "m7i",
+   "vcpu": 4,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.2016
+  },
+  {
+   "instance_type": "m7i.2xlarge",
+   "family": "m7i",
+   "vcpu": 8,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.4032
+  },
+  {
+   "instance_type": "m7i.4xlarge",
+   "family": "m7i",
+   "vcpu": 16,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.8064
+  },
+  {
+   "instance_type": "r5.large",
+   "family": "r5",
+   "vcpu": 2,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.126
+  },
+  {
+   "instance_type": "r5.xlarge",
+   "family": "r5",
+   "vcpu": 4,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.252
+  },
+  {
+   "instance_type": "r5.2xlarge",
+   "family": "r5",
+   "vcpu": 8,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.504
+  },
+  {
+   "instance_type": "r5.4xlarge",
+   "family": "r5",
+   "vcpu": 16,
+   "mem_gb": 128.0,
+   "hourly_usd": 1.008
+  },
+  {
+   "instance_type": "r6i.large",
+   "family": "r6i",
+   "vcpu": 2,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.126
+  },
+  {
+   "instance_type": "r6i.xlarge",
+   "family": "r6i",
+   "vcpu": 4,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.252
+  },
+  {
+   "instance_type": "r6i.2xlarge",
+   "family": "r6i",
+   "vcpu": 8,
+   "mem_gb": 64.0,
+   "hourly_usd": 0.504
+  },
+  {
+   "instance_type": "r6i.4xlarge",
+   "family": "r6i",
+   "vcpu": 16,
+   "mem_gb": 128.0,
+   "hourly_usd": 1.008
+  },
+  {
+   "instance_type": "t3.medium",
+   "family": "t3",
+   "vcpu": 2,
+   "mem_gb": 4.0,
+   "hourly_usd": 0.0416
+  },
+  {
+   "instance_type": "t3.large",
+   "family": "t3",
+   "vcpu": 2,
+   "mem_gb": 8.0,
+   "hourly_usd": 0.0832
+  },
+  {
+   "instance_type": "t3.xlarge",
+   "family": "t3",
+   "vcpu": 4,
+   "mem_gb": 16.0,
+   "hourly_usd": 0.1664
+  },
+  {
+   "instance_type": "t3.2xlarge",
+   "family": "t3",
+   "vcpu": 8,
+   "mem_gb": 32.0,
+   "hourly_usd": 0.3328
+  }
+ ]
+}

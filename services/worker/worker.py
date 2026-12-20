@@ -48,6 +48,8 @@ QUEUE_JOBS = Gauge("cloudwaste_worker_queue_jobs", "Waiting jobs observed by wor
 QUEUE_PROCESSING = Gauge("cloudwaste_worker_queue_processing", "Jobs in processing lists")
 QUEUE_DEAD = Gauge("cloudwaste_worker_queue_dead", "Dead-letter jobs")
 
+_ADMIN: dict = {}          # admin pool + redis for cross-tenant system jobs (fleet generation); set in main()
+
 STATS_SQL = """
 WITH w AS (
   SELECT vm_id, cpu_pct, mem_pct, ts,
@@ -71,7 +73,9 @@ SELECT w.vm_id, v.instance_type, v.env, count(*) AS n,
   100.0 * avg(((cpu_pct > 85) OR (mem_pct > 85))::int) AS pct_sat,
   coalesce(avg(cpu_pct) FILTER (WHERE off), 0) AS off_avg,
   coalesce(max(cpu_pct) FILTER (WHERE off), 0) AS off_peak,
-  coalesce(100.0 * avg((cpu_pct >= 10)::int) FILTER (WHERE off), 0) AS off_busy_pct
+  coalesce(100.0 * avg((cpu_pct >= 10)::int) FILTER (WHERE off), 0) AS off_busy_pct,
+  percentile_cont(%(qs)s::float8[]) WITHIN GROUP (ORDER BY cpu_pct) AS cpu_q,
+  percentile_cont(%(qs)s::float8[]) WITHIN GROUP (ORDER BY mem_pct) AS mem_q
 FROM w JOIN vms v ON v.vm_id = w.vm_id AND v.tenant_id = %(t)s
 GROUP BY w.vm_id, v.instance_type, v.env
 """
@@ -106,9 +110,9 @@ def tenant_timezone(c, tenant) -> str:
 
 
 def load_stats(c, tenant, tz_name="UTC") -> pd.DataFrame:
-    rows = c.execute(STATS_SQL, {"t": tenant, "days": WINDOW_DAYS, "tz": tz_name}).fetchall()
+    rows = c.execute(STATS_SQL, {"t": tenant, "days": WINDOW_DAYS, "tz": tz_name, "qs": A.QUANTILES}).fetchall()
     df = pd.DataFrame(rows)
-    for col in df.columns.difference(["vm_id", "instance_type", "env"]):
+    for col in df.columns.difference(["vm_id", "instance_type", "env", "cpu_q", "mem_q"]):
         df[col] = df[col].astype(float)
     return df
 
@@ -208,15 +212,27 @@ def run_analysis(pool, tenant) -> int:
             c.cursor().executemany(
                 "INSERT INTO recommendations(tenant_id,vm_id,strategy,current_type,recommended,monthly_saving,perf_risk_pct) VALUES (%s,%s,%s,%s,%s,%s,%s)",
                 [(tenant, r.vm_id, s, r.current_type, r.recommended, round(r.saving, 2), r.risk_pct) for r in p.itertuples()])
+        c.execute("DELETE FROM vm_stats WHERE tenant_id=%s", (tenant,))
+        c.cursor().executemany(
+            "INSERT INTO vm_stats(tenant_id,vm_id,instance_type,env,n,days,avg_cpu,p95_cpu,p99_cpu,peak_cpu,avg_mem,p95_mem,"
+            "p99_mem,peak_mem,pct_sat,off_avg,off_peak,off_busy_pct,cpu_q,mem_q) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            [(tenant, r.vm_id, r.instance_type, r.env, int(r.n), r.days, r.avg_cpu, r.p95_cpu, r.p99_cpu, r.peak_cpu,
+              r.avg_mem, r.p95_mem, r.p99_mem, r.peak_mem, r.pct_sat, r.off_avg, r.off_peak, r.off_busy_pct,
+              [float(x) for x in r.cpu_q], [float(x) for x in r.mem_q]) for r in stats.itertuples()])
         _snapshot_usage(c, tenant)
     if alert:
         send_alert(*alert)
     return len(stats)
 
 
-def run_whatif(pool, tenant, strategy) -> int:
-    """FR7: re-run the deterministic demand model with the recommended capacities/schedule, plus replay cross-check."""
+def run_whatif(pool, tenant, strategy, config: dict | None = None) -> int:
+    """FR7: re-run the deterministic demand model with the recommended capacities/schedule, plus replay cross-check.
+
+    strategy "custom" takes a sandbox configuration (thresholds, sizing S1/S2/none, schedule, envs, excluded VMs)."""
     t0 = time.time()
+    if strategy == "custom":
+        return run_custom_whatif(pool, tenant, config or {}, t0)
     cfg = A.default_cfg()
     with tenant_tx(pool, tenant) as c:
         cat = load_catalog(c)
@@ -291,12 +307,105 @@ def run_whatif(pool, tenant, strategy) -> int:
     return len(stats)
 
 
+def run_custom_whatif(pool, tenant, config: dict, t0: float) -> int:
+    cfg = A.sandbox_cfg(config.get("thresholds"))
+    sizing, schedule = config.get("sizing", "S2"), bool(config.get("schedule", True))
+    with tenant_tx(pool, tenant) as c:
+        cat = load_catalog(c)
+        tz = tenant_timezone(c, tenant)
+        stats = load_stats(c, tenant, tz)
+        if stats.empty:
+            return 0
+        plan = A.plan_custom(stats, cat, cfg, sizing, schedule, config.get("envs"), config.get("exclude"))
+        new_types = {r.vm_id: r.new_type for r in plan.itertuples() if r.new_type != r.current_type}
+        scheduled = set(plan.loc[plan.scheduled, "vm_id"])
+        est = A.summarize_plan(plan)
+        models = load_vm_models(c, tenant)
+        timestamps = load_window_timestamps(c, tenant)
+        if models and timestamps and set(stats.vm_id).issubset({m["vm_id"] for m in models}):
+            catalog = {k: row.to_dict() for k, row in cat.iterrows()}
+            vals = simulate_whatif([m for m in models if m["vm_id"] in set(stats.vm_id)], timestamps, catalog,
+                                   new_types=new_types, scheduled_off=scheduled, tz_name=tz)
+            mode = "resimulated"
+        else:
+            mode = "replay_fallback"
+            vals = {"cost_before": est["cost_before"], "cost_after": est["cost_after"], "avg_cpu_before": None,
+                    "avg_cpu_after": None, "perf_risk_before_pct": None, "perf_risk_after_pct": est["risk_pct"],
+                    "p95_cpu_before": None, "p95_cpu_after": None, "saturated_before_pct": None,
+                    "saturated_after_pct": None, "vms_changed": est["vms_changed"]}
+        ms = int((time.time() - t0) * 1000)
+        c.execute(
+            "INSERT INTO whatif_runs(tenant_id,strategy,cost_before,cost_after,avg_cpu_before,avg_cpu_after,"
+            "perf_risk_before_pct,perf_risk_after_pct,avg_cpu_p95_before,avg_cpu_p95_after,saturated_before_pct,"
+            "saturated_after_pct,vms_changed,duration_ms,replay_cost_after,replay_risk_after_pct,simulation_mode,notes,config) "
+            "VALUES (%s,'custom',%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (tenant, vals["cost_before"], vals["cost_after"], vals["avg_cpu_before"], vals["avg_cpu_after"],
+             vals["perf_risk_before_pct"], vals["perf_risk_after_pct"], vals["p95_cpu_before"], vals["p95_cpu_after"],
+             vals["saturated_before_pct"], vals["saturated_after_pct"], vals["vms_changed"], ms, est["cost_after"],
+             est["risk_pct"], mode, "sandbox configuration; replay columns hold the sandbox estimate", Jsonb(config)),
+        )
+    return len(stats)
+
+
+def generate_fleet(admin_pool, rds, job) -> int:
+    """Sign-up: create the company's simulated fleet (inventory, hidden demand model, 14 days of 5-minute samples),
+    roll up the finished days and report progress in Redis. Uses the admin pool because COPY is not allowed through
+    row-level security; it only ever writes rows for job["tenant_id"]."""
+    from db.maintenance import ensure_metrics_partitions, rollup_tenant_day
+    from libs.simcore import fleetgen
+    from libs.simcore.model import sample as sim_sample
+    tenant = int(job["tenant_id"])
+    key = f"signup:{tenant}"
+    fleet = fleetgen.make_company_fleet(int(job["vms"]), int(job.get("seed", tenant)), job.get("mix"),
+                                        float(job.get("devtest_share", 0.3)))
+    days = float(job.get("days", 14))
+    now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+    now -= timedelta(minutes=now.minute % 5)
+    stamps = [now - timedelta(minutes=5 * i) for i in range(int(days * 24 * 12), -1, -1)]
+    rds.set(key, json.dumps({"stage": "inventory", "pct": 5}), ex=3600)
+    with admin_pool.connection() as c:
+        with c.transaction():
+            ensure_metrics_partitions(c, stamps[0].date(), stamps[-1].date())
+            with c.cursor() as cur:
+                cur.executemany("INSERT INTO vms(tenant_id,vm_id,instance_type,env,owner) VALUES (%s,%s,%s,%s,%s) "
+                                "ON CONFLICT (tenant_id,vm_id) DO NOTHING",
+                                [(tenant, v["vm_id"], v["instance_type"], v["env"], v["owner"]) for v in fleet])
+                cur.executemany("INSERT INTO vm_model(tenant_id,vm_id,seed,profile,need_cpu,need_mem,phase) "
+                                "VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (tenant_id,vm_id) DO NOTHING",
+                                [(tenant, v["vm_id"], v["seed"], v["profile"], v["need_cpu"], v["need_mem"], v["phase"])
+                                 for v in fleet])
+        step = max(1, len(fleet) // 20)
+        for k, vm in enumerate(fleet):
+            with c.transaction():
+                with c.cursor() as cur:
+                    with cur.copy("COPY metrics (tenant_id, vm_id, ts, cpu_pct, mem_pct) FROM STDIN") as cp:
+                        for ts in stamps:
+                            cpu, mem = sim_sample(vm, ts)
+                            cp.write_row((tenant, vm["vm_id"], ts, cpu, mem))
+            if k % step == 0:
+                rds.set(key, json.dumps({"stage": "history", "pct": 5 + int(75 * (k + 1) / len(fleet))}), ex=3600)
+        rds.set(key, json.dumps({"stage": "rollups", "pct": 82}), ex=3600)
+        with c.transaction():
+            for d in sorted({t.date() for t in stamps if t.date() < now.date()}):
+                rollup_tenant_day(c, [tenant], d)
+            c.execute("UPDATE tenants SET last_ingest_at = now() WHERE id = %s", (tenant,))
+    rds.set(key, json.dumps({"stage": "analysis", "pct": 90}), ex=3600)
+    return len(fleet)
+
+
 def handle(pool, job, worker_id=None):
     kind, tenant = job["kind"], job["tenant_id"]
     t0 = time.time()
     status, note, n = "ok", None, 0
     try:
-        n = run_analysis(pool, tenant) if kind == "analyze" else run_whatif(pool, tenant, job["strategy"])
+        if kind == "analyze":
+            n = run_analysis(pool, tenant)
+        elif kind == "generate":
+            generate_fleet(_ADMIN["pool"], _ADMIN["rds"], job)
+            n = run_analysis(pool, tenant)
+            _ADMIN["rds"].set(f"signup:{tenant}", json.dumps({"stage": "ready", "pct": 100}), ex=3600)
+        else:
+            n = run_whatif(pool, tenant, job["strategy"], job.get("config"))
     except Exception as e:
         status, note = "error", str(e)[:300]
         log.error("job failed kind=%s tenant=%s err=%s", kind, tenant, e)
@@ -460,6 +569,7 @@ def main():
     app_pool = ConnectionPool(APP_DB_URL, min_size=1, max_size=6, kwargs={"row_factory": dict_row}, open=False)
     app_pool.open(wait=True, timeout=60)
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True, socket_timeout=30)
+    _ADMIN.update(pool=admin_pool, rds=rds)
     worker_id = f"{HOST}:{os.getpid()}:{secrets.token_hex(4)}"
     try:
         start_http_server(WORKER_PORT)

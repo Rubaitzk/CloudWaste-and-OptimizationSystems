@@ -12,3 +12,5 @@ evidence_*.zip
 .impeccable/serve.log
 .impeccable/wait.out
 results/prices/*.json
+web/dist/
+web/node_modules/
