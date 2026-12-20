@@ -15,6 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]     # localhost only: host-run tools/tests connect directly
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
@@ -25,11 +26,12 @@ services:
 
   redis:
     image: redis:7-alpine
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]       # localhost only
     restart: always
     deploy: { resources: { limits: { cpus: "0.5", memory: 256m } } }
 
   api:
-    build: ./services/api
+    build: { context: ., dockerfile: services/api/Dockerfile }     # repo-root context: includes db/ (migrations)
     environment:
       <<: *db-env
       ADMIN_TOKEN: ${ADMIN_TOKEN}
@@ -40,11 +42,12 @@ services:
     deploy: { resources: { limits: { cpus: "0.5", memory: 512m } } }      # design: 0.5 vCPU / 0.5 GB
 
   worker:
-    build: ./services/worker
+    build: { context: ., dockerfile: services/worker/Dockerfile }   # repo-root context: includes db/ (migrations)
     environment:
       <<: *db-env
       MIN_HISTORY_DAYS: ${MIN_HISTORY_DAYS:-14}
-    depends_on: { postgres: { condition: service_healthy }, api: { condition: service_started } }   # api creates the schema
+      RAW_RETENTION_DAYS: ${RAW_RETENTION_DAYS:-30}
+    depends_on: { postgres: { condition: service_healthy }, api: { condition: service_started } }   # api/worker both run migrations (advisory-locked)
     restart: always
     deploy: { resources: { limits: { cpus: "0.5", memory: 2g } } }        # design: 0.5 vCPU / 2 GB per task
 

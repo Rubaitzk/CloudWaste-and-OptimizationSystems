@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
+from db.migrate import run_migrations
+
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")
@@ -32,11 +34,8 @@ async def lifespan(app: FastAPI):
     pool = ConnectionPool(DB_URL, min_size=1, max_size=int(os.getenv("DB_POOL_MAX", "10")), kwargs={"row_factory": dict_row}, open=False)
     pool.open(wait=True, timeout=60)
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True)
-    with pool.connection() as c:                      # several replicas may start at once -> advisory lock
-        c.execute("SELECT pg_advisory_lock(424242)")
-        c.execute(open(os.path.join(os.path.dirname(__file__), "schema.sql")).read())
-        c.execute("SELECT pg_advisory_unlock(424242)")
-    log.info("api started version=%s", VERSION)
+    applied = run_migrations(DB_URL)                   # db/migrations/*.sql; advisory-locked for concurrent replica starts
+    log.info("api started version=%s migrations_applied=%s", VERSION, applied)
     yield
     pool.close()
 
