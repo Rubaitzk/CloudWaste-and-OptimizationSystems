@@ -47,3 +47,17 @@
 * 9ac68de fix(stage0): resilient pip installs for slow proxy (300s timeout + pip cache mount)
 * bb8ce4f chore: import starter scaffold (api, worker, simulator, dashboard, experiments, economics, docs)
 ```
+
+## Pre-Stage-1 hygiene (2026-12-20)
+
+- **Secret audit** (`docs/evidence/secret_audit_2026-12-20.md`): scanned all 12 commits/blobs and the working tree (except the
+  local gitignored `.env`) for `cw_...` tenant keys, admin token values and passwords - none found. `.env.example` has
+  placeholders only; `.env` was never committed (only `.env.example` blobs exist in git); no dangling objects; no redaction needed.
+- **Secret guard**: `scripts/check_secrets.py` (9/9 case checks passed), versioned hook `.githooks/pre-commit` (scans `--staged`),
+  `tasks.py hooks` / `tasks.py check-secrets`, README section. Enabled locally via `core.hooksPath=.githooks`; verified it blocks a
+  staged fake `ADMIN_TOKEN=...` (exit 1) and ran on the real commits.
+- **Crash-recovery recipe** (`docs/evidence/crash_recovery_method.txt`, `docs/OPS_RUNBOOK.md`, Stage 4/6 prompt files):
+  `docker kill` is a manual stop (no `restart: always`); `docker exec <c> sh -c "kill -TERM 1"` exits the app and Docker restarts
+  it (verified: api and worker RestartCount 0 -> 1). Mid-job abrupt death uses `docker kill` + queue requeue + `docker compose up -d --scale`.
+- **No pushes** until the owner confirms (owner will rotate local secrets and force-push a cleaned history).
+
