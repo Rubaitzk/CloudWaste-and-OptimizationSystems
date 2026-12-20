@@ -12,8 +12,23 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "simulator"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "economics"))
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_dotenv(path: Path) -> None:
+    """Pick up API_URL / ADMIN_TOKEN / POSTGRES_* from repo .env when not already set in the environment."""
+    if path.exists():
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_dotenv(ROOT / ".env")        # must run before importing simulator: it reads API_URL at import time
+
+sys.path.insert(0, str(ROOT / "services" / "simulator"))
+sys.path.insert(0, str(ROOT / "economics"))
 import simulator as sim            # reuse fleet + sample generator
 import cost_model as cm
 

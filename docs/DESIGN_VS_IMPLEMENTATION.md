@@ -4,7 +4,7 @@ The brief (3.1) requires you to explain every difference. Add a row the moment s
 | Area | Assignment 2 design | Implementation | Why / consequence |
 |---|---|---|---|
 | Hosting | AWS: ECS on EC2 (Auto Scaling group), 2 AZs | Docker Compose on one machine (optionally one cloud VM, Stage 9) | No AWS spend/time; costs are *estimated* from AWS list prices (allowed by brief 3.5). No real multi-AZ failover. |
-| Load balancer | ALB, health checks | nginx with Docker DNS re-resolution, `proxy_next_upstream` | Same function; no TLS termination yet |
+| Load balancer | ALB, health checks | nginx with Docker DNS re-resolution, `proxy_next_upstream`; host port `${API_PORT:-8080}:80` | Same function; no TLS termination yet. Local laptop: API_PORT=8081 (port 8080 is held by MiniTool ShadowMaker AgentService) - environment-only difference, default 8080 stays |
 | Queue | Amazon SQS + DLQ | Redis list (`jobs`) | Plain BLPOP loses a job if a worker dies (fixed in Stage 4); no managed DLQ |
 | Database | RDS PostgreSQL, Multi-AZ, replica at Peak | PostgreSQL 16 container, single node | No standby/replica; backup via pg_dump. Failover not demonstrated |
 | Object storage | S3 (Parquet archive) | local volume / not yet | |

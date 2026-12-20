@@ -2,7 +2,16 @@
     python experiments/availability_probe.py --seconds 120 --out results/probe_kill_api.csv
 Columns: time, http status, latency, which API replica answered, app version."""
 import argparse, csv, time, os
+from pathlib import Path
 import requests
+
+if Path(__file__).resolve().parents[1].joinpath(".env").exists():
+    for _line in Path(__file__).resolve().parents[1].joinpath(".env").read_text().splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip())
+
 ap = argparse.ArgumentParser(); ap.add_argument("--seconds", type=int, default=120); ap.add_argument("--out", default="results/probe.csv")
 ap.add_argument("--interval", type=float, default=0.5); a = ap.parse_args()
 API = os.getenv("API_URL", "http://localhost:8080")
