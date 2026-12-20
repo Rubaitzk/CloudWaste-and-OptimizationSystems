@@ -1,0 +1,30 @@
+{
+  "label": "ramp",
+  "generated_at": "20261220T173349Z",
+  "phases": "low:90,normal:120,peak:180,normal:120,low:240",
+  "tick_seconds": 5.0,
+  "time_compression": "1 collector tick (5 min) = 5.0 s (60x)",
+  "vms_per_tenant": 50,
+  "tenants": 100,
+  "vm_scale": 1.0,
+  "duration_s": 780.5,
+  "requests": 12656,
+  "errors": 0,
+  "samples": 277300,
+  "whatif_posts": 1366,
+  "ingest_p50_ms": 57.9,
+  "ingest_p95_ms": 72.4,
+  "max_replicas": {
+    "api": 2,
+    "worker": 4,
+    "dashboard": 1
+  },
+  "mean_replicas": {
+    "api": 2,
+    "worker": 2.21,
+    "dashboard": 1
+  },
+  "max_queue_length": 51,
+  "cost_usd_run_estimate": 0.0285,
+  "timeseries": "ramp_20261220T173349Z_timeseries.csv"
+}

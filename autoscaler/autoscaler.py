@@ -146,6 +146,7 @@ def main() -> int:
     ap.add_argument("--prewarm-now", action="store_true", help="fire the first pre-warm entry immediately (demo)")
     ap.add_argument("--duration", type=float, default=0, help="stop after N seconds (0 = run until Ctrl+C)")
     ap.add_argument("--events", default=None)
+    ap.add_argument("--label", default="", help="run label written into the start row")
     a = ap.parse_args()
 
     pol = load_policy(a.policy)
@@ -162,7 +163,7 @@ def main() -> int:
     t_end = time.time() + a.duration if a.duration else float("inf")
     print(f"autoscaler started mode={mode} interval={pol['interval_s']}s events={events}", flush=True)
     log_event(events, {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": "start", "mode": mode,
-                       "reason": f"policy={Path(a.policy).name}"})
+                       "reason": f"policy={Path(a.policy).name} run={a.label}"})
 
     while time.time() < t_end:
         loop_t0 = time.time()
