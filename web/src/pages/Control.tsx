@@ -60,7 +60,7 @@ function Room({ onBadToken }: { onBadToken: () => void }) {
         <LineChart data={rows} margin={{ top: 4, right: 6, left: -10, bottom: 0 }}>
           <CartesianGrid stroke={t.rule} vertical={false} />
           <XAxis dataKey="t" tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} unit="s" minTickGap={40} />
-          <YAxis tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} width={48} unit={unit} />
+          <YAxis tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} width={68} unit={unit} />
           <Tooltip contentStyle={{ background: t.sheet, border: `1px solid ${t.rule}`, borderRadius: 8, fontSize: 12 }} />
           <Line dataKey={key} stroke={color} dot={false} strokeWidth={2} isAnimationActive={false} connectNulls />
         </LineChart>
@@ -133,7 +133,7 @@ function Room({ onBadToken }: { onBadToken: () => void }) {
                   <LineChart data={rows} margin={{ top: 4, right: 6, left: -10, bottom: 0 }}>
                     <CartesianGrid stroke={t.rule} vertical={false} />
                     <XAxis dataKey="t" tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} unit="s" minTickGap={40} />
-                    <YAxis allowDecimals={false} tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} width={48} />
+                    <YAxis allowDecimals={false} tick={{ fill: t["ink-3"], fontSize: 11 }} axisLine={false} tickLine={false} width={68} />
                     <Tooltip contentStyle={{ background: t.sheet, border: `1px solid ${t.rule}`, borderRadius: 8, fontSize: 12 }} />
                     <Line type="stepAfter" dataKey="api" name="API" stroke={t.s1} dot={false} strokeWidth={2} isAnimationActive={false} />
                     <Line type="stepAfter" dataKey="worker" name="workers" stroke={t.s3} dot={false} strokeWidth={2} isAnimationActive={false} />
