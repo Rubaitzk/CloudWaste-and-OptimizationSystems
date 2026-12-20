@@ -223,3 +223,59 @@ queue stayed empty, API stayed at 2 (CPU <= 37 % of limit), 0 of 1,491 probe req
 3. Q: Why can't the dashboard scale?
    A: Locally one Streamlit container owns host port 8501, so a second replica cannot bind it. The policy is still
    evaluated but bounded to one replica; on AWS the ALB would spread sessions across tasks.
+
+## Stage 7 - Experiments and operational evidence
+
+**What was built.** `experiments/ramp.py` is the load generator: tenants with 50 simulated VMs each post one batch per
+tick (5 s = one 5-minute tick, i.e. 60x faster than real time) and simulated dashboard users call the API. It samples
+replicas, CPU, memory, queue length and latency every 5 s, then writes a timeseries CSV, a summary JSON and a row of
+`results/summary.csv`. `experiments/run_all.py` runs Low / Normal / Peak once with a fixed ("static") layout and three
+times with the autoscaler, then a continuous low-normal-peak-normal-low ramp. `experiments/ops_scenarios.py` runs the
+operations: kill an API replica, rolling update with rollback, backup/restore, Postgres restart; each has an
+availability probe (a script that calls `/health` 4 times per second and logs failures). `fill_table.py` and
+`make_charts.py` turn the files into the brief's table and figures - no hand-typed numbers.
+
+**Why.** Brief sections 3.3/3.4 ask for measured behaviour under low, normal and peak load, and for operations.
+
+**Key results** (`docs/EXPERIMENT_RESULTS.md`). 12 scenario runs, 0 errors, 0 failed probes. Peak (5,000 VMs):
+1,497.5 samples/s, ingest p95 143 ms, up to 8 workers. Static Low layout under Peak load: 493 waiting jobs vs 119
+autoscaled. Ramp: 28.1 % cheaper than a fixed Peak layout (design claimed >= 50 %), under-provisioned 23.6 % of the time
+(target < 2 %), over-provisioning ratio 1.17 (target <= 1.3). Rolling update: 0 of 853 probes failed and the S2 result
+changed and changed back. Dashboard: 0.27 MB per extra session - CPU, not memory, limits it.
+
+**Three viva questions.**
+1. Q: What does "time compression" mean in your experiments?
+   A: One 5-minute collector interval is replayed every 5 s, so a 150-s test equals 2.5 hours of real traffic at the
+   scenario's VM count. Policy timers are divided by 10, so the autoscaler reacts relatively slower than in the design.
+2. Q: Why did you not reach the design's 50 % saving from autoscaling?
+   A: The ramp is short with a long Peak share, the 2-node minimum dominates at low load, and scale-in is deliberately
+   slow (one worker per minute of empty queue). The measured saving vs a fixed Peak layout was 28.1 %.
+3. Q: How did you prove the rolling update had zero downtime?
+   A: The probe ran throughout and recorded which version answered: both 1.0 and 1.1 appear, 0 of 853 requests failed,
+   and the S2 recommendation count changed from 12 to 10 VMs and back after rollback.
+
+## Stage 8 - Economics validation
+
+**What was built.** `economics/validate.py` reads the measured runs and prices them with the Assignment 2 cost model:
+measured mean containers -> memory rule -> number of m5.large nodes; measured bytes per stored sample -> storage;
+DB instance, network and operations stay design inputs (they cannot be measured on a laptop). It writes
+`docs/ECONOMICS_VALIDATION.md`, `results/economics_validation.csv` and two charts.
+
+**Why.** Brief 3.5 asks whether the estimated costs hold, from the provider's and the customer's side.
+
+**Key results.** Measured-resource cost per VM: $1.74 (Low), $0.86 (Normal), $0.49 (Peak) vs design $1.75 / $0.88 /
+$0.54. The Peak difference (-$221/month) comes from compute: the measured layout fits in the 2-node minimum, the design
+assumed 5 nodes, largely for dashboard memory that was not needed (0.27 MB per session measured). Customer: a 40-VM
+fleet pays $100/month (Growth plan) and saves $1,644 (S1+S3, 25.5 %) to $1,992 (S2+S3, 30.9 %) per month; break-even
+saving is 1.55 %.
+
+**Three viva questions.**
+1. Q: Did you measure the AWS cost?
+   A: No - everything ran locally. We measured resource use and priced it with AWS list prices (allowed by the brief);
+   the mapping and every unmeasured input are stated in `docs/ECONOMICS_VALIDATION.md`.
+2. Q: Why is your Peak cost lower than the design?
+   A: Measured replicas need fewer nodes than the design assumed; mostly because dashboard sessions need far less memory
+   than 0.4 GB each. Real customers using the dashboard interactively would use more CPU, so this is optimistic.
+3. Q: Is the service worth it for a customer?
+   A: At the measured 25-31 % saving on a $6,447/month fleet, net benefit is $1,544-$1,892 per month for $100; even the
+   cautious 10 % case gives $545/month. Break-even needs only 1.55 % saving.
