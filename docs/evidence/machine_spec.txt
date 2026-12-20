@@ -130,3 +130,41 @@ Storage estimates for remaining stages (projections, not measurements):
   Overall target: Docker data disk may grow from 11.06 GB to ~20-23 GB; allocate ~30 GB
     on E: (149.32 GB free). Keep >=10 GB free on both Docker and repo drives.
 
+Docker disk-image move completed (2026-12-20)
+---------------------------------------------
+Action:
+  - Stopped the compose stack cleanly with `docker compose stop` (containers stopped,
+    volumes untouched; no `down -v`).
+  - Docker Desktop > Settings > Resources > Advanced > Disk image location selected
+    `E:\Docker\wsl`; Docker Desktop normalized it to `E:\Docker\wsl\DockerDesktopWSL`.
+    Confirmed the "Move disk image?" prompt with "Yes, move it".
+  - Docker Desktop persisted `"CustomWslDistroDir": "E:\\Docker\\wsl\\DockerDesktopWSL"`
+    in `C:\Users\rubai\AppData\Roaming\Docker\settings-store.json` and restarted.
+
+Result:
+  E:\Docker\wsl\DockerDesktopWSL\disk\docker_data.vhdx  11,760,828,416 B = 10.953 GiB
+  E:\Docker\wsl\DockerDesktopWSL\main\ext4.vhdx            100,663,296 B =  0.094 GiB
+  C:\Users\rubai\AppData\Local\Docker\wsl contains no VHDX files (only empty leftover dirs).
+  Host free space after move (`python tasks.py disk`, 2026-12-20):
+    C: 19.28 GB free of 155.18 GB (87.6% used)   [was 1.03 GB initially, 0.80-1.88 GB during checks]
+    D: 45.24 GB free of  80.00 GB (43.4% used)   [repo stays on D:, no re-clone]
+    E: 138.28 GB free of 190.00 GB (27.2% used)  [Docker data image now here]
+  No prune was run: build cache, dangling images (none) and unused tagged images are untouched.
+
+Verification after move:
+  - Docker Desktop status: running. All six compose containers are running; api and postgres
+    healthy. `GET http://localhost:8081/health` -> HTTP 200
+    `{"status":"ok","host":"79c26cb767a3","version":"1.0"}`.
+  - Volume `cloudwaste_pgdata` still exists; `docker system df -v` reports 1.873 GB
+    (PGDATA du: 1,703,856 KiB). `docker system df`: images 4.504 GB, volumes 2.167 GB,
+    build cache 332 MB.
+  - Postgres shut down cleanly at 2026-12-20 13:57:03 UTC (checkpoint complete) and started
+    14:07:02 UTC after the move. Database size 909,884,439 B; metrics rows 484,320
+    (3 simulator tenants x 161,440); metrics_hourly 38,880; findings 120; WAL 939,524,096 B.
+  - Note: the earlier 7,943,520-row snapshot included `seed_db.py` benchmark tenants. Stage 1
+    STATUS records that those were deleted after measurements (demo tenants 1-3 remain);
+    partition files retain ~893 MB of bloat. That cleanup predates the move; the move
+    preserved the live 484,320-row state and did not lose data.
+    5,000-VM x 14-day Stage 1 load (~3.2 GB) is now feasible; disk guard no longer flags low space.
+
+
