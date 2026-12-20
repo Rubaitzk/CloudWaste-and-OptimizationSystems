@@ -16,3 +16,4 @@ web/dist/
 web/node_modules/
 .impeccable/review/
 .impeccable/serve.log
+docs/report/node_modules/
