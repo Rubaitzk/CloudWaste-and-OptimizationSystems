@@ -33,6 +33,17 @@ Notes (verified in Stage 0 on Windows 10 + Docker Desktop):
 Experiments: `python experiments/run_scenario.py --scenario low|normal|peak --note "api=2 worker=3"` (needs `pip install requests`).
 Cost model: `python economics/cost_model.py`.
 
+## Before you commit (secret guard)
+```bash
+python tasks.py hooks            # once per clone: git config core.hooksPath .githooks
+python tasks.py check-secrets    # full scan of tracked files (add --staged for the index)
+```
+- The pre-commit hook runs `scripts/check_secrets.py --staged` and blocks commits whose added lines look like real
+  credentials (tenant `cw_...` API keys, non-placeholder `*TOKEN/*PASSWORD/*SECRET=...` values, URL passwords, AWS/GitHub
+  tokens, private-key blocks). Placeholders from `.env.example` and `${VAR}` interpolations are allowed.
+- Deliberate false positive? add `secret-scan-allow` in a comment on that line.
+- `.env` is gitignored; only `.env.example` (placeholders only) is committed.
+
 ## Layout
 `services/{api,worker,simulator,dashboard}` - containers | `nginx/` - load balancer | `experiments/` - load tests + availability probe |
 `economics/` - cost model | `tests/` | `tasks.py` - cross-platform task runner | `docs/` - plan, runbook, report outline, viva checklist | `AGENTS.md` - instructions for the coding agent.

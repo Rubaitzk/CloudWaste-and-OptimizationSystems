@@ -1,0 +1,15 @@
+#!/bin/sh
+# Secret guard for commits. Enable once per clone:  git config core.hooksPath .githooks
+if command -v python >/dev/null 2>&1; then
+  PY=python
+elif command -v python3 >/dev/null 2>&1; then
+  PY=python3
+else
+  echo "pre-commit: python not found - secret guard skipped" >&2
+  exit 0
+fi
+"$PY" scripts/check_secrets.py --staged || {
+  echo "pre-commit: commit blocked by the secret guard (review the findings above)." >&2
+  echo "pre-commit: deliberate false positive? add 'secret-scan-allow' on that line." >&2
+  exit 1
+}

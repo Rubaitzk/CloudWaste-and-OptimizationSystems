@@ -1,7 +1,8 @@
 """Cross-platform task runner (mirrors the Makefile targets).
 
 Usage:  python tasks.py <target> [extra args...]
-Targets: up, down, reset, logs, seed, test, scale-low, scale-normal, scale-peak, ps, demo
+Targets: up, down, reset, logs, seed, test, scale-low, scale-normal, scale-peak, ps, demo,
+         hooks, check-secrets
 """
 import shutil
 import subprocess
@@ -76,6 +77,16 @@ def target_ps():
     return rc
 
 
+def target_hooks():
+    """Enable the versioned git hooks (.githooks): pre-commit secret guard."""
+    return run(["git", "config", "core.hooksPath", ".githooks"])
+
+
+def target_check_secrets():
+    """Scan tracked files for real-looking credentials (extra args pass through, e.g. --staged)."""
+    return run([sys.executable, "scripts/check_secrets.py", *sys.argv[2:]])
+
+
 def target_demo():
     ensure_env()
     rc = run(compose("up", "-d", "--build"))
@@ -97,6 +108,8 @@ TARGETS = {
     "scale-peak": target_scale_peak,
     "ps": target_ps,
     "demo": target_demo,
+    "hooks": target_hooks,
+    "check-secrets": target_check_secrets,
 }
 
 
