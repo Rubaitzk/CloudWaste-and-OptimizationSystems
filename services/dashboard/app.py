@@ -6,6 +6,7 @@ import os
 import sys
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -14,7 +15,8 @@ import redis
 import streamlit as st
 from psycopg.rows import dict_row
 
-ROOT = Path(__file__).resolve().parents[2]
+_HERE = Path(__file__).resolve().parent
+ROOT = _HERE if (_HERE / "libs").is_dir() else _HERE.parents[1]   # container: /app has libs/; repo: services/<svc>/
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 if (ROOT / ".env").exists():
@@ -53,7 +55,12 @@ def q(tenant_id: int, sql: str, params: tuple = ()) -> pd.DataFrame:
             cur = c.execute(sql, params)
             rows = cur.fetchall()
             cols = [d.name for d in cur.description] if cur.description else []
-    return pd.DataFrame(rows, columns=cols)
+    df = pd.DataFrame(rows, columns=cols)
+    for col in df.columns:                        # NUMERIC columns arrive as Decimal; pandas arithmetic needs float
+        first = df[col].dropna()
+        if len(first) and isinstance(first.iloc[0], Decimal):
+            df[col] = df[col].astype(float)
+    return df
 
 
 def q_exec(tenant_id: int, sql: str, params: tuple = ()) -> None:
@@ -62,6 +69,20 @@ def q_exec(tenant_id: int, sql: str, params: tuple = ()) -> None:
             c.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
             c.execute(sql, params)
     q.clear()
+
+
+MAX_ROWS = 200   # rows rendered per table; full data is in the CSV/PDF exports (keeps page load < 3 s at 1,500 VMs)
+
+
+def show_table(df: pd.DataFrame, what: str) -> None:
+    if len(df) > MAX_ROWS:
+        st.caption(f"Showing the first {MAX_ROWS} of {len(df)} {what} - use the CSV export for all rows.")
+    st.dataframe(df.head(MAX_ROWS), hide_index=True)
+
+
+@st.cache_data(ttl=10, show_spinner=False)
+def _csv(tenant_id: int, kind: str, df: pd.DataFrame) -> str:
+    return df.to_csv(index=False)
 
 
 def authenticate(identifier: str, password: str) -> dict | None:
@@ -157,16 +178,17 @@ with T["Fleet overview"]:
         cls = findings.groupby("classification").agg(vms=("vm_id", "count"), monthly_cost=("monthly_cost", "sum")).reset_index()
         st.dataframe(cls, hide_index=True)
         st.bar_chart(cls.set_index("classification")[["vms"]])
-        st.subheader("Findings")
-        st.dataframe(findings, hide_index=True)
+        st.subheader("Findings (most expensive first)")
+        show_table(findings, "findings")
     if can(role, "export"):
-        st.download_button("Export findings (CSV)", findings.to_csv(index=False), "findings.csv")
-        st.download_button("Export recommendations (CSV)", recs.to_csv(index=False), "recommendations.csv")
-        if st.button("Build PDF report"):
-            inv_rows = inventory.to_dict("records")
-            merged = findings.merge(inventory[["vm_id", "instance_type"]], on="vm_id", how="left")
-            pdf = build_pdf(tenant_name, merged.to_dict("records"), recs.to_dict("records"), alerts.to_dict("records"))
-            st.download_button("Download PDF report", pdf, f"cloudwaste_{tenant_name}_report.pdf", mime="application/pdf")
+        st.download_button("Export findings (CSV)", _csv(tid, "findings", findings), "findings.csv")
+        st.download_button("Export recommendations (CSV)", _csv(tid, "recs", recs), "recommendations.csv")
+        # PDF is built on request (reportlab on 1,500 VMs is too slow to do on every page load), then offered for download
+        if st.button("Prepare PDF report"):
+            merged = findings.merge(inventory[["vm_id", "instance_type"]], on="vm_id", how="left") if not findings.empty else findings
+            st.session_state.pdf = build_pdf(tenant_name, merged.to_dict("records"), recs.to_dict("records"), alerts.to_dict("records"))
+        if st.session_state.get("pdf"):
+            st.download_button("Export PDF report", st.session_state.pdf, f"cloudwaste_{tenant_name}_report.pdf", mime="application/pdf")
     else:
         st.info("Exports require the analyst or admin role.")
 
@@ -185,7 +207,7 @@ with T["VM detail"]:
             hourly["hour"] = pd.to_datetime(hourly["hour"])
             st.line_chart(hourly.set_index("hour")[["avg_cpu", "p95_cpu", "max_cpu"]])
             st.line_chart(hourly.set_index("hour")[["avg_mem", "p95_mem", "max_mem"]])
-            st.dataframe(hourly, hide_index=True)
+            show_table(hourly, "hourly rows")
 
 with T["Strategy comparison"]:
     if recs.empty:
@@ -198,7 +220,7 @@ with T["Strategy comparison"]:
         st.dataframe(comp, hide_index=True)
         st.bar_chart(comp.set_index("strategy")[["monthly_saving"]])
         strategy = st.selectbox("Show recommendations for", ["S1", "S2", "S3"])
-        st.dataframe(recs[recs.strategy == strategy], hide_index=True)
+        show_table(recs[recs.strategy == strategy], "recommendations")
 
 with T["What-if"]:
     st.caption("A what-if re-runs the deterministic demand model with the recommended capacities (and replay cross-check).")
@@ -215,6 +237,22 @@ with T["What-if"]:
     if hist.empty:
         st.info("No what-if runs yet.")
     else:
+        last = hist.iloc[0]
+        st.subheader(f"Latest run #{int(last['id'])}: {last['strategy']} ({last.get('simulation_mode', '')})")
+        ba = pd.DataFrame({
+            "before": [last.cost_before, last.avg_cpu_before, last.avg_cpu_p95_before, last.perf_risk_before_pct, last.saturated_before_pct],
+            "after": [last.cost_after, last.avg_cpu_after, last.avg_cpu_p95_after, last.perf_risk_after_pct, last.saturated_after_pct],
+        }, index=["monthly cost $", "avg CPU %", "p95 CPU %", "risk % (>85%)", "saturated %"]).astype(float)
+        m1, m2, m3 = st.columns(3)
+        m1.metric("Monthly cost", f"${ba.loc['monthly cost $', 'after']:,.0f}",
+                  f"{ba.loc['monthly cost $', 'after'] - ba.loc['monthly cost $', 'before']:,.0f}", delta_color="inverse")
+        m2.metric("Avg CPU", f"{ba.loc['avg CPU %', 'after']:.1f}%", f"{ba.loc['avg CPU %', 'after'] - ba.loc['avg CPU %', 'before']:.1f}")
+        m3.metric("Risk", f"{ba.loc['risk % (>85%)', 'after']:.2f}%", f"{ba.loc['risk % (>85%)', 'after'] - ba.loc['risk % (>85%)', 'before']:.2f}",
+                  delta_color="inverse")
+        st.bar_chart(ba.drop(index="monthly cost $"), stack=False)
+        st.bar_chart(ba.loc[["monthly cost $"]], stack=False)
+        st.dataframe(ba)
+        st.subheader("History of runs")
         st.dataframe(hist, hide_index=True)
 
 with T["Cost view"]:
@@ -253,7 +291,7 @@ with T["Alerts"]:
     if alerts.empty:
         st.info("No alerts.")
     else:
-        st.dataframe(alerts, hide_index=True)
+        show_table(alerts, "alerts")
 
 if can(role, "billing"):
     with T["Usage & invoice"]:
