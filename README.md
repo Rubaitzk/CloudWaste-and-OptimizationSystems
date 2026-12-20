@@ -19,8 +19,12 @@ python tasks.py demo              # build + start + demo tenant; credentials -> 
 curl.exe -s localhost:8080/health # {"status":"ok","host":"...","version":"1.0"}
 python -m pytest -q tests         # unit + integration tests (integration tests need the stack running)
 ```
-- Dashboard http://localhost:8501 (sign in with the API key or `demo-analyst` / `demo-viewer` / `demo-billing`),
-  API docs http://localhost:8080/docs.
+- **Web app** http://localhost:8080 (React, served by nginx): create a demo company on the welcome page, or sign in with
+  `demo-analyst` / `demo-viewer` / `demo-billing` (password in `results/demo_credentials.txt`). Customer workspace:
+  overview, VMs, live savings sandbox, what-if runs, price analytics, billing, settings. Under the hood: live
+  architecture, load control room (needs `python control/control.py` running and the operator token = `ADMIN_TOKEN`),
+  project tour. Dev mode: `cd web && npm ci && npm run dev` (http://localhost:5173).
+- Original Streamlit dashboard (Stage 3 evidence): http://localhost:8501. API docs: http://localhost:8080/docs.
 - **Port 8080 taken?** Set `API_PORT=8081` and `API_URL=http://localhost:8081` in `.env` (this laptop does).
 - `python tasks.py <target>`: `up`, `down`, `logs`, `demo`, `seed`, `seed-db`, `test`, `scale-low|normal|peak`,
   `monitoring`, `autoscale`, `evidence`, `ps`, `hooks`, `check-secrets`, `disk`. `reset` deletes the DB volume.
@@ -33,6 +37,7 @@ python -m pytest -q tests         # unit + integration tests (integration tests 
 | Analysis rules + S1/S2/S3 | `services/worker/analysis.py` | `tests/test_analysis.py`, `tests/test_stage2.py` |
 | Deterministic demand model + re-simulated what-if | `libs/simcore/` | `docs/RESULTS_STRATEGIES.md` |
 | Data layer (partitions, hourly roll-ups, retention, bulk loader) | `db/`, `tools/seed_db.py` | `docs/evidence/storage_sizing.md` |
+| Web app (React) + web API | `web/`, `services/api/webapi.py`, `control/control.py` | `scripts/smoke_webapi.py`, `tests/test_webapi.py` |
 | Dashboard (login, roles, exports, PDF) | `services/dashboard/` | `results/dashboard_load.csv` |
 | Alerts (FR9), billing (Table 14) | `services/worker/notifier.py`, `economics/billing.py` | `tests/test_stage4.py` |
 | Monitoring | `monitoring/` (Prometheus, Grafana, docker-stats exporter) | `results/prometheus_ramp_*.csv` |

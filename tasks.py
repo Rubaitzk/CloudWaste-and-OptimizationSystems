@@ -167,18 +167,35 @@ def target_disk():
 
 
 def target_demo():
-    """Start the stack, create a demo tenant (40 VMs x 14 days, 3 role users, one what-if) and open the URLs."""
+    """Build the web app, start the stack + host control service, create a demo tenant and open the web app."""
     ensure_env()
+    if (ROOT / "web" / "package.json").exists():
+        npm = "npm.cmd" if sys.platform == "win32" else "npm"
+        if not (ROOT / "web" / "node_modules").exists():
+            subprocess.run([npm, "ci"], cwd=ROOT / "web", check=False)
+        subprocess.run([npm, "run", "build"], cwd=ROOT / "web", check=False)
     rc = run(compose("up", "-d", "--build"))
     if rc.returncode != 0:
         return rc
-    rc = run([sys.executable, "scripts/demo_tenant.py", *sys.argv[2:]])
+    subprocess.Popen([sys.executable, "control/control.py"], cwd=ROOT,
+                     stdout=open(ROOT / "results" / "logs" / "control.log", "a"), stderr=subprocess.STDOUT)
+    rc = run([sys.executable, "scripts/demo_tenant.py", *[x for x in sys.argv[2:] if x != "--no-browser"]])
+    port = os.environ.get("API_PORT") or _env_value("API_PORT") or "8080"
     if rc.returncode == 0:
-        print("Dashboard: http://localhost:8501   credentials: results/demo_credentials.txt")
+        print(f"Web app: http://localhost:{port}   Streamlit (original): http://localhost:8501   credentials: results/demo_credentials.txt")
         if "--no-browser" not in sys.argv:
             import webbrowser
-            webbrowser.open("http://localhost:8501")
+            webbrowser.open(f"http://localhost:{port}")
     return rc
+
+
+def _env_value(key):
+    env = ROOT / ".env"
+    if env.exists():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            if line.startswith(key + "="):
+                return line.split("=", 1)[1].strip()
+    return None
 
 
 def target_monitoring():
