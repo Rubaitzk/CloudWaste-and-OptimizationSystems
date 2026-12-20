@@ -82,3 +82,111 @@ days. Only roll-ups remain for older history.
    A: 1,500 VMs x 14 days (6,048,000 rows) loads in 77 s via parallel COPY. Measured 160 B/row (68 heap + 92 indexes)
    gives ~2.08 GB/month at the Normal scale vs the design's 0.8 GB (~2.6x). Row counts match the design; the gap is
    heap/index overhead, reported honestly.
+
+## Stage 2 - A deterministic "simulated cloud" and a real what-if
+
+**What was built.** `libs/simcore/` is a small pure-Python package that computes each VM's *demand* (vCPU and GB in
+use) from `(seed, vm_id, timestamp)` with a hash function - no random-number state - so the same fleet and time window
+can be regenerated exactly. Monitoring only ever sees *utilisation* = demand / capacity, capped at 100 %. The hidden
+truth (seed, profile, base need) is stored per VM in `vm_model`. A what-if job now takes a strategy's new sizes, re-runs
+the demand model against the new capacities and measures cost, average/p95 CPU, risk (> 85 %) and saturation
+(demand > capacity). `experiments/strategy_eval.py` does this for the Assignment 1 40-VM fleet over 10 seeds.
+
+**Why.** Replaying stored samples on a smaller VM is dishonest: a sample capped at 100 % hides how much more the VM
+wanted. Re-simulating demand shows the real saturation after down-sizing.
+
+**Data flow.** Simulator/seed loader -> `vms` + `vm_model` + `metrics` -> worker analysis (findings, S1/S2/S3 plans)
+-> what-if job reads `vm_model`, re-simulates the analysis window with new sizes -> `whatif_runs` (plus the old replay
+numbers as a cross-check).
+
+**Result.** 10 seeds: S1+S3 saves 25.5 +/- 3.6 % at 0.48 % risk, S2+S3 30.9 +/- 4.9 % at 0.61 % risk - both meet
+the >= 20 % / <= 2 % goal on every seed. Single strategies do not (S2 20.0 % mean, S1 13.5 %, S3 14.2 %).
+A hold-out run (measured on the *next* 14 days) gives the same savings and risk within 0.02 points.
+
+**Three viva questions.**
+1. Q: Why not just compute "after" utilisation as old % x old size / new size?
+   A: Because stored samples are capped at 100 %. If a VM was already saturated, the formula underestimates demand.
+   The simulator knows the uncapped demand, so re-running it measures saturation honestly.
+2. Q: Did you tune thresholds until you hit 20 %?
+   A: No. The protocol allowed tuning on seeds 1-5 and reporting on 6-10, but the combined strategies already met the
+   goal with the design thresholds, so nothing was tuned; the failing single strategies are reported as failing.
+3. Q: Why is S3's risk exactly 0 %?
+   A: S3 only schedules dev/test VMs that were quiet (< 10 % peak) at night in the planning window, and the model keeps
+   them quiet. It is a property of the synthetic data; a VM with nightly batch jobs would be rejected by the guard.
+
+## Stage 3 - Dashboard to specification
+
+**What was built.** A Streamlit dashboard with a login (tenant API key, or username + password stored as a salted
+PBKDF2 hash - a deliberately slow hash so stolen hashes are hard to crack). Roles: viewer (read), analyst (+ what-if,
+exports), billing (+ usage/invoice), admin (all). Tabs: fleet overview, VM detail (hourly roll-ups), strategy
+comparison, what-if with before/after charts and history, cost by type/environment/owner, service health, alerts,
+usage & invoice. CSV and PDF (reportlab) exports.
+
+**Why.** FR8 asks for a dashboard; logging in and roles stop one tenant seeing another's data and gate costly actions.
+
+**Data flow.** Browser -> Streamlit -> PostgreSQL as role `cw_app` with `app.tenant_id` set, so row-level security
+filters every query to the signed-in tenant. What-if buttons push a job onto the Redis queue.
+
+**Measured.** `experiments/dashboard_load.py` (headless Edge, 20 fresh sessions, 1,500-VM tenant): login form p95
+2.97 s; sign-in -> fully rendered dashboard p95 2.80 s; both together p95 5.63 s (dashboard container limited to
+0.25 vCPU as in the design). Role gating checked with three users (`results/dashboard_roles_*.json`).
+
+**Three viva questions.**
+1. Q: How does the dashboard make sure tenant A never sees tenant B's VMs?
+   A: It connects as a non-superuser role and sets `app.tenant_id` per transaction; PostgreSQL row-level security
+   policies only return rows whose `tenant_id` matches. Even a bug in a WHERE clause cannot leak other rows.
+2. Q: Is your 3-second page-load target met?
+   A: Each half is (form 2.97 s, dashboard after sign-in 2.80 s p95) but the full cold path is 5.6 s. Most of it is
+   Streamlit's own start-up on a quarter of a CPU; the database queries take about 0.1 s.
+3. Q: Why do tables show only 200 rows?
+   A: Rendering 1,500-row tables on every rerun cost seconds; the full data is in the CSV/PDF exports.
+
+## Stage 4 - Reliability, billing, export/delete and tenant isolation
+
+**What was built.** A reliable queue: a worker atomically moves a job from `jobs` to its own `processing:<id>` list
+(`BLMOVE`), keeps a heartbeat key alive, and removes the job only when done. If a worker dies its heartbeat expires and
+an elected reaper moves the job back (an atomic Lua script, so the move cannot be half-done); after 3 failures the job
+goes to `jobs:dead`. Alerts (collector silent > 15 min, new waste found) are stored and e-mailed via SMTP or logged.
+Usage metering + `economics/billing.py` implement the Table 14 plans. `GET /v1/export` returns a zip of CSVs;
+`DELETE /v1/tenant` needs a one-time confirmation token. Row-level security on every tenant table, API key rotation,
+rate limit (HTTP 429), request size limit, audit log.
+
+**Why.** FR9-FR11 and risk R3 (cross-tenant leak); a lost job means a customer silently gets no analysis.
+
+**Evidence.** `experiments/worker_kill_test.py`: 12 jobs, a worker `docker kill`-ed mid-job, the job finished on the
+other worker on attempt 2, 0 lost (`results/worker_kill_*.json`). `tests/test_tenant_isolation.py` (through the API)
+and `tests/test_stage4.py` (SQL as `cw_app`) prove isolation. `docs/evidence/security_scan.txt` (pip-audit).
+
+**Three viva questions.**
+1. Q: What happens if a worker crashes halfway through a job?
+   A: The job is still in that worker's processing list. Its heartbeat key expires after 30 s; within the next reaper
+   run (every 60 s) the job is moved back to the queue with attempts+1 and another worker runs it.
+2. Q: Can a job run twice?
+   A: Yes - delivery is "at least once", like SQS. Analysis results are overwritten per tenant, so a repeat is harmless.
+3. Q: How is the invoice calculated?
+   A: The plan comes from `tenants.plan`; monitored VMs = the maximum daily snapshot of distinct reporting VMs in the
+   month; what-if runs are counted from `usage_events`; runs above the plan's allowance cost $0.50 each.
+
+## Stage 5 - Observability
+
+**What was built.** The API and worker expose Prometheus metrics (`/metrics`): request counts and latency histograms,
+ingested samples, queue/processing/dead lengths, job duration by kind, VMs analysed, DB pool size. The `monitoring`
+compose profile runs Prometheus (finds every scaled replica through Docker DNS), Grafana with a provisioned datasource
+and dashboard, and cAdvisor. `experiments/export_prometheus.py` dumps the key series to CSV for each experiment.
+
+**Why.** Experiments need machine-readable evidence of CPU, memory, latency and queue length over time.
+
+**Gotcha.** On this Docker Desktop (containerd image store) cAdvisor cannot see the workload containers, so
+`monitoring/docker_stats_exporter.py` runs on the host and republishes `docker stats` as Prometheus gauges
+(`cloudwaste_container_cpu_cores`, `..._memory_bytes`, `..._count`). Start it with
+`python monitoring/docker_stats_exporter.py --port 9101` before an experiment.
+
+**Three viva questions.**
+1. Q: How does Prometheus find three API replicas?
+   A: `dns_sd_configs` asks Docker's DNS for `api`, which returns one address per replica, every 10 s.
+2. Q: Why the custom exporter instead of cAdvisor?
+   A: cAdvisor could not map containers on this Docker Desktop storage driver (verified: no CloudWaste series); the
+   fallback is allowed by the brief and documented.
+3. Q: What is a histogram quantile?
+   A: Latencies are counted into buckets; `histogram_quantile(0.95, ...)` estimates the value below which 95 % of
+   requests fell, i.e. the p95 latency.

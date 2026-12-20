@@ -1,51 +1,29 @@
 """Workload generator + collector agent.
 Creates tenants, builds a fleet of VMs (4 instance sizes x 4 workload profiles), back-fills history, then sends live 5-minute
 batches (time can be compressed with --tick-seconds). One batch per tenant per tick, with random jitter (burst smoothing)."""
-import argparse, math, os, random, time
+import argparse, os, random, sys, time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 import requests
+
+_HERE = Path(__file__).resolve().parent
+ROOT = _HERE if (_HERE / "libs").is_dir() else _HERE.parents[1]   # container: /app has libs/; repo: services/<svc>/
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import libs.simcore as simcore
+from libs.simcore.model import PROFILES, TYPES
 
 API = os.getenv("API_URL", "http://localhost:8080")
 ADMIN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")
 
-# size mix copied from Assignment 1 Table 4 (16/14/8/2 of 40)
-TYPES = [("m5.large", 2, 8, 16), ("m5.xlarge", 4, 16, 14), ("m5.2xlarge", 8, 32, 8), ("m5.4xlarge", 16, 64, 2)]
-PROFILES = ["steady", "bursty", "diurnal", "idle"]
-
 
 def make_fleet(n, seed):
-    rnd = random.Random(seed)
-    fleet = []
-    for i in range(n):
-        t = rnd.choices(TYPES, weights=[x[3] for x in TYPES])[0]
-        prof = rnd.choices(PROFILES, weights=[3, 2, 3, 1.5])[0]
-        # "true need" is deliberately much smaller than the purchased size -> waste exists to be found
-        need_cpu = t[1] * rnd.uniform(0.08, 0.60)
-        need_mem = t[2] * rnd.uniform(0.15, 0.65)
-        fleet.append(dict(vm_id=f"vm-{seed}-{i:05d}", instance_type=t[0], vcpu=t[1], mem=t[2], profile=prof,
-                          need_cpu=need_cpu, need_mem=need_mem,
-                          env="dev/test" if rnd.random() < 0.3 else "production", owner=f"team-{rnd.randint(1, 6)}",
-                          phase=rnd.uniform(0, 6.28)))
-    return fleet
+    return simcore.make_fleet(n, seed)
 
 
-def sample(vm, ts, rnd):
-    h = ts.hour + ts.minute / 60
-    weekend = ts.weekday() >= 5
-    p = vm["profile"]
-    if p == "steady":
-        f = 1.0 + rnd.gauss(0, 0.05)
-    elif p == "bursty":
-        f = 0.25 + (rnd.uniform(1.8, 3.2) if rnd.random() < 0.04 else 0) + rnd.gauss(0, 0.03)
-    elif p == "diurnal":
-        f = 0.15 + 0.85 * max(0, math.sin((h - 6) / 12 * math.pi)) * (0.35 if weekend else 1.0) + rnd.gauss(0, 0.03)
-    else:  # idle
-        f = 0.04 + abs(rnd.gauss(0, 0.01))
-    if vm["env"] == "dev/test" and p != "steady" and (weekend or h < 8 or h >= 20):
-        f *= 0.05                                    # dev/test boxes sit unused at night / weekends
-    cpu = max(0.0, min(100.0, 100 * vm["need_cpu"] * max(f, 0) / vm["vcpu"]))
-    mem = max(1.0, min(100.0, 100 * vm["need_mem"] * (0.9 + 0.1 * max(f, 0)) / vm["mem"] + rnd.gauss(0, 0.5)))
-    return round(cpu, 2), round(mem, 2)
+def sample(vm, ts, rnd=None):
+    return simcore.sample(vm, ts, rnd)
 
 
 def post(session, key, vms, samples, retries=5):
@@ -83,12 +61,12 @@ def main():
     if a.backfill_days > 0:
         steps = int(a.backfill_days * 24 * 60 / a.step_min)
         for key, fleet, rnd in tenants:
-            vms = [{k: v[k] for k in ("vm_id", "instance_type", "env", "owner")} for v in fleet]
+            vms = [{k: v[k] for k in ("vm_id", "instance_type", "env", "owner", "seed", "profile", "need_cpu", "need_mem", "phase")} for v in fleet]
             buf, first = [], True
             for i in range(steps, 0, -1):
                 ts = now - timedelta(minutes=i * a.step_min)
                 for vm in fleet:
-                    c, m = sample(vm, ts, rnd)
+                    c, m = simcore.sample(vm, ts)
                     buf.append({"vm_id": vm["vm_id"], "ts": ts.isoformat(), "cpu": c, "mem": m})
                 if len(buf) >= a.chunk:
                     post(s, key, vms if first else [], buf); buf, first = [], False
@@ -101,7 +79,8 @@ def main():
         ts = datetime.now(timezone.utc).replace(microsecond=0)
         for key, fleet, rnd in tenants:
             time.sleep(rnd.uniform(0, min(2, a.tick_seconds / 10)))      # jitter
-            samples = [{"vm_id": vm["vm_id"], "ts": ts.isoformat(), "cpu": sample(vm, ts, rnd)[0], "mem": sample(vm, ts, rnd)[1]} for vm in fleet]
+            samples = [{"vm_id": vm["vm_id"], "ts": ts.isoformat(), "cpu": smp[0], "mem": smp[1]}
+                       for vm in fleet for smp in [simcore.sample(vm, ts)]]
             post(s, key, [], samples)
         n += 1
         print(f"tick {n} sent", flush=True)

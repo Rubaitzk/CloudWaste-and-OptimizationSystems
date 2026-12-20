@@ -7,6 +7,12 @@ You are helping a student team finish **SE-315 Final Project Deliverable 3**: a 
 `README.md`, `docs/PLAN.md`, `docs/DESIGN_VS_IMPLEMENTATION.md`, then the code. The design being implemented is in the
 Assignment 2 report (hosted multi-tenant service; ingestion API -> queue -> workers -> PostgreSQL -> dashboard; autoscaling; pricing model).
 
+## Desktop & Browser Automation Rules
+To minimize token usage, use tools in this priority order:
+- **Web pages & browser tasks:** Prefer running `playwright-cli` shell commands first.
+- **Desktop apps (navigation, reading text, clicking):** Prefer `windows-mcp`'s `Snapshot` tool (UI accessibility tree) over taking screenshots. Only call `windows-mcp`'s `Screenshot` when visual layout verification is required.
+- **Visual computer-use fallback:** Use `dsh-cua` when native DeepSeek visual grounding/screen interaction is specifically needed or when an app lacks accessible UI tree elements.
+
 ## Ground rules (non-negotiable)
 1. **Never invent numbers.** Every figure in docs/report (CPU, latency, cost, savings) must come from a real run, saved under `results/`.
    If something was not run, say "not measured".

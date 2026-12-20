@@ -81,6 +81,26 @@ def rollup_finished_days(conn, now: datetime | None = None) -> list[str]:
     return [d.isoformat() for d in todo]
 
 
+def rollup_tenant_day(conn, tenant_ids: list[int], d: date) -> None:
+    """Re-roll one UTC day for the given tenants only (idempotent upsert)."""
+    start = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+    sql = ROLLUP_DAY_SQL.replace("WHERE ts >= %(s)s AND ts < %(e)s", "WHERE ts >= %(s)s AND ts < %(e)s AND tenant_id = ANY(%(t)s)")
+    conn.execute(sql, {"s": start, "e": start + timedelta(days=1), "t": list(tenant_ids)})
+
+
+def rollup_dirty(conn, now: datetime | None = None, limit: int = 200) -> int:
+    """Roll up (tenant, finished day) pairs recorded by ingest for late/back-filled samples. Returns pairs done."""
+    now = now or datetime.now(timezone.utc)
+    with conn.cursor(row_factory=tuple_row) as cur:
+        cur.execute("SELECT tenant_id, day FROM metrics_rollup_dirty WHERE day < %s ORDER BY day LIMIT %s",
+                    (now.date(), limit))
+        pairs = cur.fetchall()
+    for tenant_id, d in pairs:
+        rollup_tenant_day(conn, [tenant_id], d)
+        conn.execute("DELETE FROM metrics_rollup_dirty WHERE tenant_id = %s AND day = %s", (tenant_id, d))
+    return len(pairs)
+
+
 def drop_old_partitions(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetime | None = None) -> list[str]:
     """Detach and drop raw day partitions older than retention_days, only for days whose roll-up is recorded."""
     now = now or datetime.now(timezone.utc)
@@ -117,5 +137,6 @@ def run_maintenance(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetim
         conn, today - timedelta(days=retention_days), today + timedelta(days=PARTITION_AHEAD_DAYS)
     )
     rolled = rollup_finished_days(conn, now=now)
+    rollup_dirty(conn, now=now, limit=100000)
     dropped = drop_old_partitions(conn, retention_days=retention_days, now=now)
     return {"created_partitions": created, "rolled_days": rolled, "dropped_partitions": dropped}

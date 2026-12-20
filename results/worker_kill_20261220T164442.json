@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-20T16:44:40.492522+00:00",
+  "jobs": 12,
+  "workers": 2,
+  "killed_container": "cloudwaste-worker-1",
+  "killed_job_id": "b8aecff5e3db4315a467d966237bfbfa",
+  "killed_job_completed_by": "b2f9eaf3c151",
+  "killed_job_attempts": 2,
+  "seconds_kill_to_killed_job_done": 110.8,
+  "seconds_total": 262.4,
+  "completed": 12,
+  "lost": 0,
+  "lost_ids": [],
+  "queue_after": {
+    "queue_length": 0,
+    "processing": 0,
+    "dead": 0
+  },
+  "heartbeat_ttl_s": 30,
+  "reap_interval_s": 60
+}

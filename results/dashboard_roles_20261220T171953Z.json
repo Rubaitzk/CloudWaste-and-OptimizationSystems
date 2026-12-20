@@ -1,0 +1,51 @@
+{
+  "dash-viewer": {
+    "role_caption": "Tenant: dash-1-0 (id 26) \u00a0|\u00a0 signed in as dash-viewer \u00a0|\u00a0 role: viewer",
+    "tabs": [
+      "Fleet overview",
+      "VM detail",
+      "Strategy comparison",
+      "What-if",
+      "Cost view",
+      "Service health",
+      "Alerts"
+    ],
+    "csv_export_visible": false,
+    "pdf_export_visible": false,
+    "whatif_button_visible": false,
+    "usage_tab_visible": false
+  },
+  "dash-analyst": {
+    "role_caption": "Tenant: dash-1-0 (id 26) \u00a0|\u00a0 signed in as dash-analyst \u00a0|\u00a0 role: analyst",
+    "tabs": [
+      "Fleet overview",
+      "VM detail",
+      "Strategy comparison",
+      "What-if",
+      "Cost view",
+      "Service health",
+      "Alerts"
+    ],
+    "csv_export_visible": true,
+    "pdf_export_visible": true,
+    "whatif_button_visible": true,
+    "usage_tab_visible": false
+  },
+  "dash-billing": {
+    "role_caption": "Tenant: dash-1-0 (id 26) \u00a0|\u00a0 signed in as dash-billing \u00a0|\u00a0 role: billing",
+    "tabs": [
+      "Fleet overview",
+      "VM detail",
+      "Strategy comparison",
+      "What-if",
+      "Cost view",
+      "Service health",
+      "Alerts",
+      "Usage & invoice"
+    ],
+    "csv_export_visible": false,
+    "pdf_export_visible": false,
+    "whatif_button_visible": false,
+    "usage_tab_visible": true
+  }
+}

@@ -1,62 +1,136 @@
-"""Ingestion + query API (FastAPI). Stateless: scale with `docker compose up --scale api=N`."""
-import hashlib, json, logging, os, secrets, socket, time
-from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import Optional
+"""Ingestion + query API (FastAPI). Stateless: scale with `docker compose up --scale api=N`.
+
+Tenant-scoped data access uses the non-superuser `cw_app` role with PostgreSQL RLS (`app.tenant_id` set locally per
+transaction). Admin/auth/delete operations use the admin connection. Redis is used for the job queue, throttles,
+rate-limit counters and deletion confirmation tokens.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
+import logging
+import os
+import secrets
+import socket
+import time
+import zipfile
+from contextlib import asynccontextmanager, contextmanager
+from datetime import datetime, timezone
+from typing import Literal, Optional
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import redis
-from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
+from pydantic import BaseModel, Field
 
 from db.migrate import run_migrations
+from economics import billing
+from libs import queue as Q
+from libs.security import hash_password
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
+APP_DB_URL = os.getenv("APP_DATABASE_URL", DB_URL)
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")
 MIN_INTERVAL = int(os.getenv("ANALYSIS_MIN_INTERVAL", "60"))
 VERSION = os.getenv("APP_VERSION", "1.0")
 HOST = socket.gethostname()
+RATE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MINUTE", "600"))
+MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "2000000"))
+DELETE_TOKEN_TTL = 300
 
 logging.basicConfig(level=logging.INFO, format='{"t":"%(asctime)s","lvl":"%(levelname)s","host":"' + HOST + '","msg":"%(message)s"}')
 log = logging.getLogger("api")
 
-pool: ConnectionPool
+admin_pool: ConnectionPool
+app_pool: ConnectionPool
 rds: redis.Redis
 counters = {"ingest_requests": 0, "ingest_samples": 0, "errors": 0}
-_key_cache: dict[str, int] = {}
+_key_cache: dict[str, tuple[float, dict]] = {}
+KEY_CACHE_TTL = float(os.getenv("KEY_CACHE_TTL_SECONDS", "30"))  # bounds how long a rotated key stays valid on other replicas
+
+REQUEST_COUNT = Counter("cloudwaste_api_requests_total", "API requests", ["method", "route", "status"])
+REQUEST_LATENCY = Histogram("cloudwaste_api_request_duration_seconds", "API request latency", ["method", "route"])
+INGEST_SAMPLES = Counter("cloudwaste_ingest_samples_total", "Accepted metric samples")
+QUEUE_JOBS = Gauge("cloudwaste_queue_jobs", "Waiting jobs in Redis queue")
+QUEUE_PROCESSING = Gauge("cloudwaste_queue_processing", "Jobs currently in processing lists")
+QUEUE_DEAD = Gauge("cloudwaste_queue_dead", "Jobs in dead-letter list")
+DB_POOL_CONNECTIONS = Gauge("cloudwaste_db_pool_connections", "Application DB pool connections")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global pool, rds
-    pool = ConnectionPool(DB_URL, min_size=1, max_size=int(os.getenv("DB_POOL_MAX", "10")), kwargs={"row_factory": dict_row}, open=False)
-    pool.open(wait=True, timeout=60)
+    global admin_pool, app_pool, rds
+    applied = run_migrations(DB_URL)
+    admin_pool = ConnectionPool(DB_URL, min_size=1, max_size=6, kwargs={"row_factory": dict_row}, open=False)
+    admin_pool.open(wait=True, timeout=60)
+    app_pool = ConnectionPool(APP_DB_URL, min_size=1, max_size=10, kwargs={"row_factory": dict_row}, open=False)
+    app_pool.open(wait=True, timeout=60)
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True)
-    applied = run_migrations(DB_URL)                   # db/migrations/*.sql; advisory-locked for concurrent replica starts
     log.info("api started version=%s migrations_applied=%s", VERSION, applied)
     yield
-    pool.close()
+    app_pool.close()
+    admin_pool.close()
 
 
 app = FastAPI(title="Cloud Resource Waste Detection API", version=VERSION, lifespan=lifespan)
 
 
-# ---------- auth ----------
+# ---------- helpers ----------
 def _hash(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
-def tenant_from_key(x_api_key: str = Header(...)) -> int:
+@contextmanager
+def tenant_tx(tenant_id: int):
+    with app_pool.connection() as conn:
+        with conn.transaction():
+            conn.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
+            yield conn
+
+
+def _audit(conn, tenant_id: int | None, actor: str, action: str, detail: dict | None = None):
+    row = conn.execute(
+        "INSERT INTO audit_log(tenant_id, actor, action, detail) VALUES (%s, %s, %s, %s) RETURNING id",
+        (tenant_id, actor, action, Jsonb(detail or {})),
+    ).fetchone()
+    return row["id"] if row else None
+
+
+def _check_rate_limit(tenant: int) -> None:
+    if RATE_LIMIT <= 0:
+        return
+    key = f"ratelimit:{tenant}:{int(time.time() // 60)}"
+    n = rds.incr(key)
+    if n == 1:
+        rds.expire(key, 120)
+    if n > RATE_LIMIT:
+        raise HTTPException(status_code=429, detail="rate limit exceeded", headers={"Retry-After": "60"})
+
+
+def _lookup_key(x_api_key: str) -> dict:
     h = _hash(x_api_key)
-    if h in _key_cache:
-        return _key_cache[h]
-    with pool.connection() as c:
-        row = c.execute("SELECT id FROM tenants WHERE api_key_hash=%s", (h,)).fetchone()
+    hit = _key_cache.get(h)
+    if hit and time.monotonic() - hit[0] < KEY_CACHE_TTL:
+        return hit[1]
+    with admin_pool.connection() as c:
+        row = c.execute("SELECT id, name, plan, timezone FROM tenants WHERE api_key_hash = %s", (h,)).fetchone()
     if not row:
         raise HTTPException(401, "invalid API key")
-    _key_cache[h] = row["id"]
+    _key_cache[h] = (time.monotonic(), row)
+    return row
+
+
+def tenant_from_key(x_api_key: str = Header(...)) -> int:
+    row = _lookup_key(x_api_key)
+    _check_rate_limit(row["id"])
     return row["id"]
 
 
@@ -65,12 +139,43 @@ def admin_only(x_admin_token: str = Header(...)):
         raise HTTPException(403, "bad admin token")
 
 
+def _tz_ok(value: str) -> str:
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise HTTPException(400, f"invalid timezone: {value}")
+    return value
+
+
+@app.middleware("http")
+async def limits_and_metrics(request: Request, call_next):
+    cl = request.headers.get("content-length")
+    if cl:
+        try:
+            if int(cl) > MAX_REQUEST_BYTES:
+                return JSONResponse({"detail": "request too large"}, status_code=413)
+        except ValueError:
+            pass
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    route = getattr(request.scope.get("route"), "path", request.url.path)
+    labels = (request.method, route)
+    REQUEST_COUNT.labels(labels[0], labels[1], str(response.status_code)).inc()
+    REQUEST_LATENCY.labels(*labels).observe(time.perf_counter() - t0)
+    return response
+
+
 # ---------- models ----------
 class VmIn(BaseModel):
     vm_id: str
     instance_type: str
     env: str = "production"
     owner: Optional[str] = None
+    seed: Optional[int] = None
+    profile: Optional[str] = None
+    need_cpu: Optional[float] = None
+    need_mem: Optional[float] = None
+    phase: Optional[float] = None
 
 
 class SampleIn(BaseModel):
@@ -89,12 +194,17 @@ class WhatIfIn(BaseModel):
     strategy: str = Field(pattern="^S[123]$")
 
 
+class UserIn(BaseModel):
+    username: str = Field(min_length=3, max_length=60)
+    password: str = Field(min_length=6, max_length=200)
+    role: Literal["viewer", "analyst", "admin", "billing"] = "viewer"
+
+
 def enqueue(job: dict, throttle_tenant: Optional[int] = None) -> bool:
     if throttle_tenant is not None:
         if not rds.set(f"analyze_lock:{throttle_tenant}", 1, nx=True, ex=MIN_INTERVAL):
             return False
-    job["queued_at"] = time.time()
-    rds.rpush("jobs", json.dumps(job))
+    Q.enqueue(rds, job)
     return True
 
 
@@ -102,49 +212,122 @@ def enqueue(job: dict, throttle_tenant: Optional[int] = None) -> bool:
 @app.get("/health")
 def health():
     try:
-        with pool.connection() as c:
+        with admin_pool.connection() as c:
             c.execute("SELECT 1")
         rds.ping()
-    except Exception as e:                              # load balancer removes unhealthy replicas
+    except Exception as e:
         raise HTTPException(503, f"unhealthy: {e}")
     return {"status": "ok", "host": HOST, "version": VERSION}
 
 
 @app.get("/stats")
 def stats():
-    return {"host": HOST, "version": VERSION, "queue_length": rds.llen("jobs"), **counters}
+    q = Q.queue_stats(rds)
+    return {"host": HOST, "version": VERSION, **counters, **q}
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    q = Q.queue_stats(rds)
+    QUEUE_JOBS.set(q["queue_length"])
+    QUEUE_PROCESSING.set(q["processing"])
+    QUEUE_DEAD.set(q["dead"])
+    try:
+        stats_ = app_pool.get_stats()
+        DB_POOL_CONNECTIONS.set(stats_.get("pool_size", 0))
+    except Exception:
+        pass
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.post("/v1/admin/tenants", dependencies=[Depends(admin_only)])
-def create_tenant(name: str):
-    """Create tenant (or rotate its key). The key is returned ONCE and only its hash is stored."""
+def create_tenant(name: str, timezone_name: str = Query("UTC", alias="timezone"), plan: str = "community"):
+    if plan not in billing.PLANS:
+        raise HTTPException(400, f"unknown plan: {plan}")
+    _tz_ok(timezone_name)
     key = "cw_" + secrets.token_urlsafe(24)
-    with pool.connection() as c:
+    with admin_pool.connection() as c:
         row = c.execute(
-            "INSERT INTO tenants(name, api_key_hash) VALUES (%s,%s) "
-            "ON CONFLICT (name) DO UPDATE SET api_key_hash=EXCLUDED.api_key_hash RETURNING id",
-            (name, _hash(key))).fetchone()
+            "INSERT INTO tenants(name, api_key_hash, timezone, plan) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (name) DO UPDATE SET api_key_hash = EXCLUDED.api_key_hash, "
+            "timezone = EXCLUDED.timezone, plan = EXCLUDED.plan RETURNING id, name, plan, timezone",
+            (name, _hash(key), timezone_name, plan),
+        ).fetchone()
+        _audit(c, row["id"], "admin", "tenant_create", {"name": name, "plan": plan, "timezone": timezone_name})
     _key_cache.clear()
-    return {"tenant_id": row["id"], "name": name, "api_key": key}
+    return {"tenant_id": row["id"], "name": row["name"], "plan": row["plan"], "timezone": row["timezone"], "api_key": key}
+
+
+@app.post("/v1/admin/tenants/{tenant_id}/rotate-key", dependencies=[Depends(admin_only)])
+def rotate_key_admin(tenant_id: int):
+    key = "cw_" + secrets.token_urlsafe(24)
+    with admin_pool.connection() as c:
+        row = c.execute("UPDATE tenants SET api_key_hash=%s WHERE id=%s RETURNING id", (_hash(key), tenant_id)).fetchone()
+        if not row:
+            raise HTTPException(404, "tenant not found")
+        _audit(c, tenant_id, "admin", "key_rotate", {"via": "admin"})
+    _key_cache.clear()
+    return {"tenant_id": tenant_id, "api_key": key}
+
+
+@app.post("/v1/tenant/rotate-key")
+def rotate_key_self(tenant: int = Depends(tenant_from_key)):
+    key = "cw_" + secrets.token_urlsafe(24)
+    with tenant_tx(tenant) as c:
+        c.execute("UPDATE tenants SET api_key_hash=%s WHERE id=%s", (_hash(key), tenant))
+        _audit(c, tenant, "api_key", "key_rotate", {"via": "tenant"})
+    _key_cache.clear()
+    return {"tenant_id": tenant, "api_key": key}
+
+
+@app.post("/v1/users")
+def create_user(body: UserIn, tenant: int = Depends(tenant_from_key)):
+    try:
+        with admin_pool.connection() as c:
+            row = c.execute(
+                "INSERT INTO users(tenant_id, username, role, password_hash) VALUES (%s,%s,%s,%s) "
+                "RETURNING id, tenant_id, username, role",
+                (tenant, body.username, body.role, hash_password(body.password)),
+            ).fetchone()
+            _audit(c, tenant, "api_key", "user_create", {"username": body.username, "role": body.role})
+    except Exception as e:
+        if "users_username_key" in str(e) or "duplicate key" in str(e):
+            raise HTTPException(409, "username already exists")
+        raise
+    return row
 
 
 @app.post("/v1/ingest")
 def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
     t0 = time.time()
     try:
-        with pool.connection() as c:
+        with tenant_tx(tenant) as c:
             if body.vms:
                 c.cursor().executemany(
                     "INSERT INTO vms(tenant_id,vm_id,instance_type,env,owner) VALUES (%s,%s,%s,%s,%s) "
                     "ON CONFLICT (tenant_id,vm_id) DO UPDATE SET instance_type=EXCLUDED.instance_type, env=EXCLUDED.env",
                     [(tenant, v.vm_id, v.instance_type, v.env, v.owner) for v in body.vms])
+                modelled = [v for v in body.vms if v.profile is not None and v.need_cpu is not None and v.need_mem is not None]
+                if modelled:
+                    c.cursor().executemany(
+                        "INSERT INTO vm_model(tenant_id,vm_id,seed,profile,need_cpu,need_mem,phase) VALUES (%s,%s,%s,%s,%s,%s,%s) "
+                        "ON CONFLICT (tenant_id,vm_id) DO UPDATE SET seed=EXCLUDED.seed, profile=EXCLUDED.profile, "
+                        "need_cpu=EXCLUDED.need_cpu, need_mem=EXCLUDED.need_mem, phase=EXCLUDED.phase",
+                        [(tenant, v.vm_id, v.seed or 0, v.profile, v.need_cpu, v.need_mem, v.phase or 0.0) for v in modelled])
             s = body.samples
             c.execute(
                 "INSERT INTO metrics(tenant_id,vm_id,ts,cpu_pct,mem_pct) "
                 "SELECT %s, * FROM unnest(%s::text[], %s::timestamptz[], %s::real[], %s::real[]) "
                 "ON CONFLICT DO NOTHING",
                 (tenant, [x.vm_id for x in s], [x.ts for x in s], [x.cpu for x in s], [x.mem for x in s]))
+            # samples for already-finished UTC days (back-fill / late arrival) must be re-rolled by the worker
+            c.execute(
+                "INSERT INTO metrics_rollup_dirty(tenant_id, day) "
+                "SELECT DISTINCT %s, (t AT TIME ZONE 'UTC')::date FROM unnest(%s::timestamptz[]) AS t "
+                "WHERE t < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' ON CONFLICT DO NOTHING",
+                (tenant, [x.ts for x in s]))
             c.execute("INSERT INTO usage_events(tenant_id,kind,qty) VALUES (%s,'samples',%s)", (tenant, len(s)))
+            c.execute("UPDATE tenants SET last_ingest_at = now() WHERE id = %s", (tenant,))
     except HTTPException:
         raise
     except Exception as e:
@@ -154,33 +337,133 @@ def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
     queued = enqueue({"kind": "analyze", "tenant_id": tenant}, throttle_tenant=tenant)
     counters["ingest_requests"] += 1
     counters["ingest_samples"] += len(body.samples)
+    INGEST_SAMPLES.inc(len(body.samples))
     return {"accepted": len(body.samples), "analysis_queued": queued, "ms": round((time.time() - t0) * 1000, 1), "host": HOST}
 
 
 @app.post("/v1/whatif")
 def whatif(body: WhatIfIn, tenant: int = Depends(tenant_from_key)):
-    enqueue({"kind": "whatif", "tenant_id": tenant, "strategy": body.strategy})
-    with pool.connection() as c:
+    with tenant_tx(tenant) as c:
         c.execute("INSERT INTO usage_events(tenant_id,kind) VALUES (%s,'whatif')", (tenant,))
+    enqueue({"kind": "whatif", "tenant_id": tenant, "strategy": body.strategy})
     return {"queued": True}
 
 
 @app.get("/v1/findings")
 def findings(tenant: int = Depends(tenant_from_key)):
-    with pool.connection() as c:
+    with tenant_tx(tenant) as c:
         return c.execute("SELECT * FROM findings WHERE tenant_id=%s ORDER BY monthly_cost DESC", (tenant,)).fetchall()
 
 
 @app.get("/v1/recommendations")
 def recommendations(strategy: Optional[str] = None, tenant: int = Depends(tenant_from_key)):
     q = "SELECT * FROM recommendations WHERE tenant_id=%s" + (" AND strategy=%s" if strategy else "") + " ORDER BY monthly_saving DESC"
-    with pool.connection() as c:
+    with tenant_tx(tenant) as c:
         return c.execute(q, (tenant, strategy) if strategy else (tenant,)).fetchall()
 
 
 @app.get("/v1/summary")
 def summary(tenant: int = Depends(tenant_from_key)):
-    with pool.connection() as c:
+    with tenant_tx(tenant) as c:
         cls = c.execute("SELECT classification, count(*) n, sum(monthly_cost) cost FROM findings WHERE tenant_id=%s GROUP BY 1", (tenant,)).fetchall()
         rec = c.execute("SELECT strategy, count(*) vms, sum(monthly_saving) saving, avg(perf_risk_pct) risk FROM recommendations WHERE tenant_id=%s GROUP BY 1 ORDER BY 1", (tenant,)).fetchall()
     return {"classification": cls, "strategies": rec}
+
+
+@app.get("/v1/alerts")
+def alerts(limit: int = Query(100, ge=1, le=500), tenant: int = Depends(tenant_from_key)):
+    with tenant_tx(tenant) as c:
+        return c.execute(
+            "SELECT id, kind, severity, message, details, created_at, acknowledged_at FROM alerts "
+            "WHERE tenant_id=%s ORDER BY created_at DESC LIMIT %s", (tenant, limit)
+        ).fetchall()
+
+
+@app.get("/v1/usage")
+def usage(month: Optional[str] = None, tenant: int = Depends(tenant_from_key)):
+    now = datetime.now(timezone.utc)
+    if month is None:
+        month = now.strftime("%Y-%m")
+    try:
+        start = datetime.strptime(month, "%Y-%m").replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise HTTPException(400, "month must be YYYY-MM")
+    end = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+    with tenant_tx(tenant) as c:
+        trow = c.execute("SELECT plan FROM tenants WHERE id=%s", (tenant,)).fetchone()
+        plan = trow["plan"] if trow else "community"
+        snaps = c.execute(
+            "SELECT effective_date, qty FROM usage_events WHERE tenant_id=%s AND kind='monitored_vms' "
+            "AND effective_date >= %s AND effective_date < %s ORDER BY effective_date",
+            (tenant, start.date(), end.date()),
+        ).fetchall()
+        monitored = max((r["qty"] for r in snaps), default=0)
+        source = "daily_snapshots"
+        if not snaps:
+            monitored = int(c.execute("SELECT count(*) AS n FROM vms WHERE tenant_id=%s", (tenant,)).fetchone()["n"])
+            source = "current_inventory_fallback"
+        runs = int(c.execute(
+            "SELECT count(*) AS n FROM usage_events WHERE tenant_id=%s AND kind='whatif' "
+            "AND created_at >= %s AND created_at < %s", (tenant, start, end)
+        ).fetchone()["n"])
+    inv = billing.invoice(plan, monitored, runs).as_dict()
+    return {"month": month, "plan": plan, "monitored_vms": monitored, "monitored_vms_source": source,
+            "whatif_runs": runs, "daily_snapshots": snaps, "invoice": inv}
+
+
+def _export_zip(conn, tenant: int) -> bytes:
+    queries = {
+        "inventory.csv": "SELECT vm_id, instance_type, env, owner FROM vms WHERE tenant_id=%s ORDER BY vm_id",
+        "findings.csv": "SELECT vm_id, classification, avg_cpu, p95_cpu, peak_cpu, avg_mem, peak_mem, monthly_cost, analysed_at FROM findings WHERE tenant_id=%s ORDER BY vm_id",
+        "recommendations.csv": "SELECT vm_id, strategy, current_type, recommended, monthly_saving, perf_risk_pct FROM recommendations WHERE tenant_id=%s ORDER BY strategy, vm_id",
+        "hourly_rollups.csv": "SELECT vm_id, hour, n, min_cpu, avg_cpu, p95_cpu, max_cpu, min_mem, avg_mem, p95_mem, max_mem FROM metrics_hourly WHERE tenant_id=%s ORDER BY vm_id, hour",
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for filename, query in queries.items():
+            cur = conn.cursor()
+            cur.execute(query, (tenant,))
+            sio = io.StringIO()
+            w = csv.writer(sio)
+            w.writerow([d.name for d in cur.description])
+            for row in cur.fetchall():
+                w.writerow([row[d.name] for d in cur.description])
+            zf.writestr(filename, sio.getvalue())
+    return buf.getvalue()
+
+
+@app.get("/v1/export")
+def export_tenant(tenant: int = Depends(tenant_from_key)):
+    with tenant_tx(tenant) as c:
+        payload = _export_zip(c, tenant)
+        _audit(c, tenant, "api_key", "tenant_export", {"bytes": len(payload)})
+    return Response(
+        content=payload, media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="cloudwaste-tenant-{tenant}.zip"'},
+    )
+
+
+@app.post("/v1/tenant/delete-request")
+def delete_request(tenant: int = Depends(tenant_from_key)):
+    token = secrets.token_urlsafe(24)
+    rds.set(f"tenant:delete:{tenant}", token, ex=DELETE_TOKEN_TTL)
+    with admin_pool.connection() as c:
+        _audit(c, tenant, "api_key", "tenant_delete_request", {})
+    return {"confirmation_token": token, "expires_in": DELETE_TOKEN_TTL}
+
+
+@app.delete("/v1/tenant")
+def delete_tenant(confirm: str = Query(...), tenant: int = Depends(tenant_from_key)):
+    expected = rds.get(f"tenant:delete:{tenant}")
+    if not expected or not secrets.compare_digest(expected, confirm):
+        raise HTTPException(400, "invalid or expired confirmation token")
+    with admin_pool.connection() as c:
+        with c.transaction():
+            audit_id = _audit(c, tenant, "api_key", "tenant_delete", {"tenant_id": tenant})
+            for table in ("metrics", "metrics_hourly", "findings", "recommendations", "whatif_runs",
+                          "job_log", "alerts", "alert_state", "usage_events", "vm_model", "vms", "users"):
+                c.execute(f"DELETE FROM {table} WHERE tenant_id = %s", (tenant,))
+            c.execute("DELETE FROM tenants WHERE id = %s", (tenant,))
+    rds.delete(f"tenant:delete:{tenant}")
+    _key_cache.clear()
+    return {"deleted": True, "tenant_id": tenant, "confirmation_id": audit_id}

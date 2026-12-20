@@ -174,4 +174,29 @@
 * bb8ce4f chore: import starter scaffold (api, worker, simulator, dashboard, experiments, economics, docs)
 ```
 
+## Docker disk image moved from C: to E: (2026-12-20)
+
+**Done**
+- Stopped the stack cleanly with `docker compose stop` (no `down -v`), then used Docker Desktop >
+  Settings > Resources > Advanced > Disk image location -> `E:\Docker\wsl`. Docker Desktop normalized the
+  target to `E:\Docker\wsl\DockerDesktopWSL` and confirmed "Move disk image?" with "Yes, move it".
+  `settings-store.json` now has `"CustomWslDistroDir": "E:\\Docker\\wsl\\DockerDesktopWSL"`.
+- New VHDX files: `E:\Docker\wsl\DockerDesktopWSL\disk\docker_data.vhdx` 11,760,828,416 B (10.953 GiB)
+  and `...\main\ext4.vhdx` 100,663,296 B (0.094 GiB). No VHDX remains under
+  `C:\Users\rubai\AppData\Local\Docker\wsl`.
+- Free space after move (`python tasks.py disk`): C: **19.28 GB** (was ~1.0-1.9 GB during the investigation),
+  D: 45.24 GB, E: **138.28 GB**. No prune/deletion was run; build cache and unused tagged images remain untouched.
+
+**Verified**
+- Docker Desktop running; all six compose containers running, api + postgres healthy; API health returns HTTP 200
+  (`http://localhost:8081/health`).
+- Volume `cloudwaste_pgdata` intact (1.873 GB per `docker system df -v`; PGDATA du 1,703,856 KiB); Postgres
+  shut down cleanly at 13:57:03 UTC and restarted 14:07:02 UTC. DB size 909,884,439 B; metrics 484,320 rows
+  (3 simulator tenants x 161,440); metrics_hourly 38,880; findings 120; WAL 939,524,096 B.
+- The earlier 7,943,520-row measurement included the `seed_db.py` benchmark tenants; Stage 1 note records those were
+  deleted after measurements (demo tenants 1-3 remain), leaving ~893 MB partition bloat. That cleanup predates the
+  move; the move preserved the live state with no data loss.
+- `python tasks.py disk` now shows no LOW flags; the 5,000-VM x 14-day load (~3.2 GB) is unblocked for Stage 7.
+  Stage 2 has not been started yet.
+
 

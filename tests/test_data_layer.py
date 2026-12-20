@@ -24,7 +24,7 @@ for p in (ROOT, ROOT / "services" / "simulator", ROOT / "services" / "worker"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from db.maintenance import drop_old_partitions, ensure_metrics_partitions, rollup_finished_days  # noqa: E402
+from db.maintenance import drop_old_partitions, ensure_metrics_partitions, rollup_dirty, rollup_finished_days  # noqa: E402
 from db.migrate import run_migrations  # noqa: E402
 
 import simulator as sim          # noqa: E402
@@ -55,7 +55,8 @@ def _tenant(conn, name: str) -> int:
 def test_migrations_recorded_and_idempotent(test_db_url):
     with psycopg.connect(test_db_url) as c:
         versions = [r[0] for r in c.execute("SELECT version FROM schema_migrations ORDER BY 1").fetchall()]
-    assert versions == ["0001_init", "0002_metrics_partitioned", "0003_metrics_hourly"]
+    assert versions == ["0001_init", "0002_metrics_partitioned", "0003_metrics_hourly", "0004_stage2_model_whatif", "0005_stage3_4_operations",
+                        "0006_job_ids_rollup_dirty"]
     assert run_migrations(test_db_url) == []          # second call applies nothing
 
 
@@ -200,3 +201,23 @@ def test_fixed_seed_analysis_regression(test_db_url):
     assert SNAPSHOT_FILE.exists(), f"missing golden snapshot {SNAPSHOT_FILE}: actual={json.dumps(snapshot, sort_keys=True)}"
     golden = json.loads(SNAPSHOT_FILE.read_text(encoding="utf-8"))
     assert snapshot == golden
+
+
+@pytest.mark.integration
+def test_backfilled_day_is_rolled_up_via_dirty_pairs(test_db_url):
+    """A day already marked rolled-up still gets back-filled samples aggregated through metrics_rollup_dirty."""
+    day = date(2026, 3, 3)
+    start = datetime(2026, 3, 3, tzinfo=timezone.utc)
+    with psycopg.connect(test_db_url) as c:
+        ensure_metrics_partitions(c, day, day)
+        tid = c.execute("INSERT INTO tenants(name, api_key_hash) VALUES ('dirty-t', 'x-dirty') RETURNING id").fetchone()[0]
+        c.execute("INSERT INTO metrics_rollup_days(day) VALUES (%s) ON CONFLICT DO NOTHING", (day,))
+        c.execute("INSERT INTO metrics(tenant_id, vm_id, ts, cpu_pct, mem_pct) VALUES (%s,'vm-d',%s,10,20),(%s,'vm-d',%s,30,40)",
+                  (tid, start, tid, start + timedelta(minutes=5)))
+        assert rollup_finished_days(c, now=start + timedelta(days=2)) == []       # global marker skips the day
+        c.execute("INSERT INTO metrics_rollup_dirty(tenant_id, day) VALUES (%s, %s)", (tid, day))
+        assert rollup_dirty(c, now=start + timedelta(days=2)) == 1
+        n, avg = c.execute("SELECT n, avg_cpu FROM metrics_hourly WHERE tenant_id=%s AND vm_id='vm-d'", (tid,)).fetchone()
+        assert n == 2 and abs(avg - 20.0) < 1e-6
+        assert c.execute("SELECT count(*) FROM metrics_rollup_dirty WHERE tenant_id=%s", (tid,)).fetchone()[0] == 0
+        c.rollback()
