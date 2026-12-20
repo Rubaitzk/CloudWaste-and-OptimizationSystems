@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
 import analysis as A
-from db.maintenance import RAW_RETENTION_DAYS, run_maintenance
+from db.maintenance import RAW_RETENTION_DAYS, rollup_dirty, run_maintenance
 from db.migrate import run_migrations
 from libs import queue as Q
 from libs.simcore.whatif import simulate_whatif
@@ -310,9 +310,10 @@ def handle(pool, job, worker_id=None):
             with c.transaction():
                 c.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant),))
                 c.execute(
-                    "INSERT INTO job_log(tenant_id,kind,status,queued_at,finished_at,duration_ms,vms,worker,note,attempts) "
-                    "VALUES (%s,%s,%s,to_timestamp(%s),now(),%s,%s,%s,%s,%s)",
-                    (tenant, kind, status, job.get("queued_at", time.time()), ms, n, HOST, note, int(job.get("attempts", 0)) + 1),
+                    "INSERT INTO job_log(tenant_id,kind,status,queued_at,finished_at,duration_ms,vms,worker,note,attempts,job_id) "
+                    "VALUES (%s,%s,%s,to_timestamp(%s),now(),%s,%s,%s,%s,%s,%s)",
+                    (tenant, kind, status, job.get("queued_at", time.time()), ms, n, HOST, note, int(job.get("attempts", 0)) + 1,
+                     job.get("id")),
                 )
     except Exception as e:
         log.error("job_log insert failed kind=%s tenant=%s err=%s", kind, tenant, e)
@@ -342,6 +343,20 @@ def maybe_maintenance(admin_pool, rds):
             rds.delete("maint:lock")
         except Exception:
             pass
+
+
+def maybe_rollup_dirty(admin_pool, rds):
+    """At most every 5 minutes across all workers: roll up back-filled (tenant, day) pairs."""
+    if not rds.set("maint:dirty:throttle", 1, nx=True, ex=300):
+        return
+    try:
+        with admin_pool.connection() as c:
+            with c.transaction():
+                n = rollup_dirty(c)
+        if n:
+            log.info("rolled up back-filled tenant-days pairs=%s", n)
+    except Exception as e:
+        log.error("dirty roll-up failed: %s", e)
 
 
 def maybe_reap(rds):
@@ -460,6 +475,7 @@ def main():
         while not stop.is_set():
             try:
                 maybe_maintenance(admin_pool, rds)
+                maybe_rollup_dirty(admin_pool, rds)
                 now = time.time()
                 if now - last_reap >= REAP_INTERVAL or last_reap == 0:
                     maybe_reap(rds)
@@ -482,9 +498,11 @@ def main():
                     Q.requeue_or_dead(rds, raw, "invalid json")
                     continue
                 ok, note, _ = handle(app_pool, job, worker_id)
+                dead = False
+                if not ok:                       # requeue before ack: a crash in between duplicates, never loses
+                    dead = Q.requeue_or_dead(rds, raw, note or "job failed")
                 Q.ack(rds, worker_id, raw)
                 if not ok:
-                    dead = Q.requeue_or_dead(rds, raw, note or "job failed")
                     if dead:
                         log.error("job moved to dead-letter kind=%s tenant=%s attempts=%s note=%s",
                                   job.get("kind"), job.get("tenant_id"), int(job.get("attempts", 0)) + 1, note)
@@ -493,10 +511,10 @@ def main():
                                 with c.transaction():
                                     c.execute("SELECT set_config('app.tenant_id', %s, true)", (str(job.get("tenant_id", 0)),))
                                     c.execute(
-                                        "INSERT INTO job_log(tenant_id,kind,status,queued_at,finished_at,duration_ms,vms,worker,note,attempts) "
-                                        "VALUES (%s,%s,'dead',to_timestamp(%s),now(),0,0,%s,%s,%s)",
+                                        "INSERT INTO job_log(tenant_id,kind,status,queued_at,finished_at,duration_ms,vms,worker,note,attempts,job_id) "
+                                        "VALUES (%s,%s,'dead',to_timestamp(%s),now(),0,0,%s,%s,%s,%s)",
                                         (job.get("tenant_id"), job.get("kind"), job.get("queued_at", time.time()), HOST,
-                                         f"moved to jobs:dead: {note}", int(job.get("attempts", 0)) + 1),
+                                         f"moved to jobs:dead: {note}", int(job.get("attempts", 0)) + 1, job.get("id")),
                                     )
                         except Exception:
                             pass

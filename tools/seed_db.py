@@ -44,7 +44,7 @@ sys.path.insert(0, str(ROOT / "services" / "simulator"))
 
 import psycopg                            # noqa: E402
 import simulator as sim                   # noqa: E402
-from db.maintenance import ensure_metrics_partitions   # noqa: E402
+from db.maintenance import ensure_metrics_partitions, rollup_tenant_day   # noqa: E402
 from db.migrate import run_migrations     # noqa: E402
 
 
@@ -100,6 +100,7 @@ def main() -> int:
     ap.add_argument("--prefix", default="seed", help="tenant name prefix: <prefix>-<seed>-<tenant index>")
     ap.add_argument("--workers", type=int, default=4, help="parallel COPY connections")
     ap.add_argument("--no-migrate", action="store_true", help="skip the migration check")
+    ap.add_argument("--rollup-now", action="store_true", help="build hourly roll-ups inline (else queue them for the worker)")
     a = ap.parse_args()
 
     url = db_url()
@@ -132,6 +133,7 @@ def main() -> int:
                 tid = cur.fetchone()[0]
                 # re-runnable: replace this tenant's existing raw data and inventory
                 cur.execute("DELETE FROM metrics WHERE tenant_id = %s", (tid,))
+                cur.execute("DELETE FROM vm_model WHERE tenant_id = %s", (tid,))
                 cur.execute("DELETE FROM vms WHERE tenant_id = %s", (tid,))
             fleet = sim.make_fleet(per, a.seed * 1000 + t)
             with conn.cursor() as cur:
@@ -165,6 +167,20 @@ def main() -> int:
             total_rows = sum(f.result() for f in futures)
         t_gen1 = time.time()
 
+        # hourly roll-ups for the loaded finished days: either now (timed) or queued for the worker
+        days = sorted({t.date() for t in ts_list if t.date() < datetime.now(timezone.utc).date()})
+        tids = [tid for tid, _ in tenants]
+        t_roll0 = time.time()
+        with conn.cursor() as cur:
+            for d in days:
+                if a.rollup_now:
+                    rollup_tenant_day(conn, tids, d)
+                else:
+                    cur.executemany("INSERT INTO metrics_rollup_dirty(tenant_id, day) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+                                    [(tid, d) for tid in tids])
+        conn.commit()
+        t_roll1 = time.time()
+
         with conn.cursor() as cur:
             # the partitioned parent has no storage of its own: sum the leaf partitions
             cur.execute(
@@ -186,6 +202,7 @@ def main() -> int:
         "created_partitions": created,
         "seconds_total": elapsed,
         "seconds_generate_and_copy": round(t_gen1 - t_gen0, 2),
+        "seconds_rollup": round(t_roll1 - t_roll0, 2) if a.rollup_now else None,
         "rows_per_second": round(total_rows / max(elapsed, 1e-6)),
         "metrics_total_bytes": total_bytes, "metrics_heap_bytes": heap_bytes, "metrics_index_bytes": index_bytes,
         "db_size_bytes": db_bytes,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 
 JOBS = "jobs"
 DEAD = "jobs:dead"
@@ -18,6 +19,7 @@ MAX_ATTEMPTS = 3
 
 def enqueue(rds, job: dict) -> None:
     job.setdefault("queued_at", time.time())
+    job.setdefault("id", uuid.uuid4().hex)
     rds.lpush(JOBS, json.dumps(job, separators=(",", ":")))
 
 
@@ -67,28 +69,47 @@ def requeue_or_dead(rds, raw: str, reason: str) -> bool:
     return False
 
 
+# Atomically pop one orphan from a processing list and push it to `jobs` (attempts+1) or `jobs:dead`.
+# Running pop+push inside one Lua script means a reaper crash can never lose or duplicate the job.
+_REAP_ONE = """
+local raw = redis.call('RPOP', KEYS[1])
+if not raw then return false end
+local ok, job = pcall(cjson.decode, raw)
+if not ok or type(job) ~= 'table' then
+  redis.call('RPUSH', KEYS[3], cjson.encode({raw=raw, error='invalid json', reason=ARGV[2], failed_at=tonumber(ARGV[3])}))
+  return 'dead'
+end
+job['attempts'] = (tonumber(job['attempts']) or 0) + 1
+if job['attempts'] >= tonumber(ARGV[1]) then
+  job['error'] = ARGV[2]; job['failed_at'] = tonumber(ARGV[3])
+  redis.call('RPUSH', KEYS[3], cjson.encode(job))
+  return 'dead'
+end
+job['last_error'] = ARGV[2]; job['requeued_at'] = tonumber(ARGV[3])
+redis.call('RPUSH', KEYS[2], cjson.encode(job))
+return 'requeued'
+"""
+
+
 def reap_orphans(rds, max_attempts: int = MAX_ATTEMPTS) -> dict:
     """Requeue/dead-letter jobs in processing lists whose worker heartbeat has expired."""
-    requeued = dead = removed = 0
-    for key in rds.scan_iter(match=PROCESSING_PREFIX + "*"):
+    requeued = dead = 0
+    reap_one = rds.register_script(_REAP_ONE)
+    for key in list(rds.scan_iter(match=PROCESSING_PREFIX + "*")):
         worker_id = key[len(PROCESSING_PREFIX):]
         if rds.exists(heartbeat_key(worker_id)):
             continue
-        items = rds.lrange(key, 0, -1)
-        if not items:
-            rds.delete(key)
-            continue
-        for raw in items:
-            # remove before requeue so a crash during requeue cannot duplicate the item in processing
-            rds.lrem(key, 1, raw)
-            is_dead = requeue_or_dead(rds, raw, "worker heartbeat expired (orphaned job)")
-            if is_dead:
+        while True:
+            res = reap_one(keys=[key, JOBS, DEAD],
+                           args=[max_attempts, "worker heartbeat expired (orphaned job)", time.time()])
+            if res is None:
+                break
+            res = res.decode() if isinstance(res, bytes) else res
+            if res == "dead":
                 dead += 1
             else:
                 requeued += 1
-            removed += 1
-        rds.delete(key)
-    return {"requeued": requeued, "dead": dead, "removed": removed}
+    return {"requeued": requeued, "dead": dead, "removed": requeued + dead}
 
 
 def queue_stats(rds) -> dict:

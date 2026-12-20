@@ -53,7 +53,8 @@ admin_pool: ConnectionPool
 app_pool: ConnectionPool
 rds: redis.Redis
 counters = {"ingest_requests": 0, "ingest_samples": 0, "errors": 0}
-_key_cache: dict[str, dict] = {}
+_key_cache: dict[str, tuple[float, dict]] = {}
+KEY_CACHE_TTL = float(os.getenv("KEY_CACHE_TTL_SECONDS", "30"))  # bounds how long a rotated key stays valid on other replicas
 
 REQUEST_COUNT = Counter("cloudwaste_api_requests_total", "API requests", ["method", "route", "status"])
 REQUEST_LATENCY = Histogram("cloudwaste_api_request_duration_seconds", "API request latency", ["method", "route"])
@@ -116,13 +117,14 @@ def _check_rate_limit(tenant: int) -> None:
 
 def _lookup_key(x_api_key: str) -> dict:
     h = _hash(x_api_key)
-    if h in _key_cache:
-        return _key_cache[h]
+    hit = _key_cache.get(h)
+    if hit and time.monotonic() - hit[0] < KEY_CACHE_TTL:
+        return hit[1]
     with admin_pool.connection() as c:
         row = c.execute("SELECT id, name, plan, timezone FROM tenants WHERE api_key_hash = %s", (h,)).fetchone()
     if not row:
         raise HTTPException(401, "invalid API key")
-    _key_cache[h] = row
+    _key_cache[h] = (time.monotonic(), row)
     return row
 
 
@@ -318,6 +320,12 @@ def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
                 "SELECT %s, * FROM unnest(%s::text[], %s::timestamptz[], %s::real[], %s::real[]) "
                 "ON CONFLICT DO NOTHING",
                 (tenant, [x.vm_id for x in s], [x.ts for x in s], [x.cpu for x in s], [x.mem for x in s]))
+            # samples for already-finished UTC days (back-fill / late arrival) must be re-rolled by the worker
+            c.execute(
+                "INSERT INTO metrics_rollup_dirty(tenant_id, day) "
+                "SELECT DISTINCT %s, (t AT TIME ZONE 'UTC')::date FROM unnest(%s::timestamptz[]) AS t "
+                "WHERE t < date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' ON CONFLICT DO NOTHING",
+                (tenant, [x.ts for x in s]))
             c.execute("INSERT INTO usage_events(tenant_id,kind,qty) VALUES (%s,'samples',%s)", (tenant, len(s)))
             c.execute("UPDATE tenants SET last_ingest_at = now() WHERE id = %s", (tenant,))
     except HTTPException:
