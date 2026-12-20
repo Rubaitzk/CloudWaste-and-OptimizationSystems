@@ -159,12 +159,13 @@ def overview(tenant: int = Depends(M.tenant_from_key)):
             "SELECT date_trunc('day', hour) AS day, avg(avg_cpu)::float AS avg_cpu, avg(p95_cpu)::float AS p95_cpu "
             "FROM metrics_hourly WHERE tenant_id=%s AND hour >= now() - interval '15 days' GROUP BY 1 ORDER BY 1", (tenant,)).fetchall()
         top = c.execute(
-            "SELECT r.vm_id, r.strategy, r.current_type, r.recommended, r.monthly_saving::float AS saving, r.perf_risk_pct::float AS risk, "
-            "f.classification FROM recommendations r JOIN findings f USING (tenant_id, vm_id) WHERE r.tenant_id=%s "
-            "ORDER BY r.monthly_saving DESC LIMIT 6", (tenant,)).fetchall()
+            "SELECT * FROM (SELECT DISTINCT ON (r.vm_id) r.vm_id, r.strategy, r.current_type, r.recommended, "
+            "r.monthly_saving::float AS saving, r.perf_risk_pct::float AS risk, f.classification "
+            "FROM recommendations r JOIN findings f USING (tenant_id, vm_id) WHERE r.tenant_id=%s "
+            "ORDER BY r.vm_id, r.monthly_saving DESC) best ORDER BY saving DESC LIMIT 6", (tenant,)).fetchall()
         t = c.execute("SELECT last_ingest_at FROM tenants WHERE id=%s", (tenant,)).fetchone()
         alerts = c.execute("SELECT count(*) AS n FROM alerts WHERE tenant_id=%s AND acknowledged_at IS NULL", (tenant,)).fetchone()["n"]
-        last_run = c.execute("SELECT max(finished_at) AS t FROM job_log WHERE tenant_id=%s AND kind='analyze' AND status='ok'", (tenant,)).fetchone()["t"]
+        last_run = c.execute("SELECT max(finished_at) AS t FROM job_log WHERE tenant_id=%s AND kind IN ('analyze','generate') AND status='ok'", (tenant,)).fetchone()["t"]
     spend = sum(r["cost"] for r in cls)
     waste = sum(r["cost"] for r in cls if r["classification"] in ("idle", "over-provisioned"))
     best = None

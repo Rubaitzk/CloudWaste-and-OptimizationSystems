@@ -14,3 +14,5 @@ evidence_*.zip
 results/prices/*.json
 web/dist/
 web/node_modules/
+.impeccable/review/
+.impeccable/serve.log
