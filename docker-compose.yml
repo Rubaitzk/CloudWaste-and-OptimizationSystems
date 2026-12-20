@@ -51,7 +51,7 @@ services:
   nginx:
     image: nginx:1.27-alpine
     volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
-    ports: ["8080:80"]
+    ports: ["${API_PORT:-8080}:80"]
     depends_on: [api]
     restart: always
     deploy: { resources: { limits: { cpus: "0.5", memory: 128m } } }
