@@ -71,7 +71,7 @@ def ramp_timeline(path: Path, out: Path):
             (ax.step if step else ax.plot)(t, ys, color=color, label=label, **({"where": "post"} if step else {}))
             if label:
                 ax.annotate(label, (t[-1], ys[-1]), xytext=(4, 0), textcoords="offset points", color=INK, va="center")
-        ax.set_title(title)
+        ax.set_title(title, pad=16 if ax is axes[0] else 6)
         ax.set_ylabel(unit)
         if len(series) > 1:
             ax.legend(loc="upper left", ncol=len(series))

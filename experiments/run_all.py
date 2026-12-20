@@ -25,8 +25,15 @@ STATIC = {  # deliberately mismatched layouts to show over-/under-provisioning (
 
 
 def layout(api: int, worker: int) -> None:
-    subprocess.run(["docker", "compose", "up", "-d", "--no-recreate", "--scale", f"api={api}", "--scale", f"worker={worker}",
-                    "api", "worker"], cwd=ROOT, check=True, capture_output=True)
+    for attempt in range(3):                      # docker compose occasionally fails while containers are still stopping
+        r = subprocess.run(["docker", "compose", "up", "-d", "--no-recreate", "--scale", f"api={api}", "--scale",
+                            f"worker={worker}", "api", "worker"], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        print(f"layout attempt {attempt + 1} failed: {r.stderr.strip()[-300:]}", flush=True)
+        time.sleep(15)
+    else:
+        raise RuntimeError("could not set layout")
     time.sleep(10)
 
 
@@ -45,6 +52,7 @@ def main() -> int:
     ap.add_argument("--idle-seconds", type=int, default=150)
     ap.add_argument("--tick-seconds", type=float, default=5.0)
     ap.add_argument("--skip-static", action="store_true")
+    ap.add_argument("--first-rep", type=int, default=1)
     ap.add_argument("--ramp", action="store_true", help="also run the continuous low-normal-peak-normal-low ramp")
     a = ap.parse_args()
     (ROOT / "results" / "logs").mkdir(parents=True, exist_ok=True)
@@ -55,7 +63,7 @@ def main() -> int:
             layout(api, worker)
             print(f"static {sc}: api={api} worker={worker}", flush=True)
             ramp(f"scen_{sc}_static", phases, f"static api={api} worker={worker}: {why}", a.tick_seconds)
-        for r in range(1, a.reps + 1):
+        for r in range(a.first_rep, a.reps + 1):
             label = f"scen_{sc}_auto_r{r}"
             layout(2, 1)
             log = open(ROOT / "results" / "logs" / f"{label}_autoscaler.log", "w", encoding="utf-8")

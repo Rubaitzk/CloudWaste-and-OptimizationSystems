@@ -1,0 +1,64 @@
+creating 100 tenants x 50 VMs, back-fill 6 h ...
+[     0s] phase low: 350 VMs, 8 users
+[    92s] phase normal: 1500 VMs, 32 users
+[   213s] phase peak: 5000 VMs, 120 users
+[   397s] phase normal: 1500 VMs, 32 users
+[   518s] phase low: 350 VMs, 8 users
+ok=1480 failed=0 availability=100.00%
+{
+  "label": "ramp",
+  "generated_at": "20261220T191301Z",
+  "phases": "low:90,normal:120,peak:180,normal:120,low:240",
+  "tick_seconds": 5.0,
+  "time_compression": "1 collector tick (5 min) = 5.0 s (60x)",
+  "vms_per_tenant": 50,
+  "tenants": 100,
+  "vm_scale": 1.0,
+  "duration_s": 780.6,
+  "max_vms": 5000,
+  "max_users": 120,
+  "requests": 12731,
+  "errors": 0,
+  "samples": 279150,
+  "whatif_posts": 1371,
+  "ingest_requests": 5583,
+  "ingest_p50_ms": 63.9,
+  "ingest_p95_ms": 165.1,
+  "ingest_p99_ms": 447.7,
+  "dashboard_api_p95_ms": 88.4,
+  "throughput_samples_per_s": 357.6,
+  "throughput_req_per_s": 16.31,
+  "jobs": 1884,
+  "job_avg_ms": 805.0,
+  "job_p95_ms": 1928.3,
+  "jobs_failed": 0,
+  "jobs_per_min": 144.82,
+  "measure": "all",
+  "cpu_cores_mean": 1.392,
+  "cpu_cores_peak": 6.631,
+  "api_cpu_pct_of_limit_mean": 14.4,
+  "api_cpu_pct_of_limit_peak": 81.2,
+  "mem_mb_mean": 1921,
+  "mem_mb_peak": 2238,
+  "max_replicas": {
+    "api": 2,
+    "worker": 10,
+    "dashboard": 1
+  },
+  "mean_replicas": {
+    "api": 2,
+    "worker": 5.83,
+    "dashboard": 1
+  },
+  "max_queue_length": 172,
+  "queue_drain_s": 0.0,
+  "over_provisioning_ratio": 1.17,
+  "under_provisioned_time_pct": 23.6,
+  "est_nodes_mean": 2.16,
+  "est_aws_cost_usd_month": 2472.24,
+  "est_cost_per_vm": 0.494,
+  "cost_usd_run_estimate": 0.0407,
+  "note": "elasticity ramp, autoscaled x10",
+  "timeseries": "ramp_20261220T191301Z_timeseries.csv"
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ramp_20261220T191301Z_timeseries.csv and ramp_20261220T191301Z_summary.json

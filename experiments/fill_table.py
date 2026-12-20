@@ -47,9 +47,9 @@ METRICS = [  # (column in summary.csv, label in the table, format)
 
 
 def value(row: dict, col: str) -> float | None:
-    if col.endswith("_mean") and col.split("_")[0] in ("api", "worker"):
+    if col in ("api_mean", "worker_mean"):
         return float(json.loads(row["mean_replicas"])[col.split("_")[0]])
-    if col.endswith("_max") and col.split("_")[0] in ("api", "worker"):
+    if col in ("api_max", "worker_max"):
         return float(json.loads(row["max_replicas"])[col.split("_")[0]])
     try:
         return float(row[col])

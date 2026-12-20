@@ -7,6 +7,7 @@ from __future__ import annotations
 import argparse
 import csv
 import time
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -31,11 +32,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default="http://localhost:9090")
     ap.add_argument("--seconds", type=int, default=300)
+    ap.add_argument("--start", help="ISO UTC start (with --end) instead of the last --seconds")
+    ap.add_argument("--end", help="ISO UTC end")
     ap.add_argument("--step", type=int, default=15)
     ap.add_argument("--out", default="results/prometheus_export.csv")
     a = ap.parse_args()
-    end = time.time()
-    start = end - a.seconds
+    end = datetime.fromisoformat(a.end).timestamp() if a.end else time.time()
+    start = datetime.fromisoformat(a.start).timestamp() if a.start else end - a.seconds
     rows = []
     for name, expr in QUERIES.items():
         try:

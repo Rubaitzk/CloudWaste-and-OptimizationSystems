@@ -1,0 +1,2 @@
+autoscaler started mode=experiment x10 interval=10s events=D:\Hackathons\CloudWaste-and-OptimizationSystems\results\scaling_events.csv
+{"timestamp": "2026-12-20T18:12:51+00:00", "event": "start", "mode": "experiment x10", "reason": "policy=policy.yaml run=scen_low_auto_r2"}

@@ -1,0 +1,61 @@
+creating 100 tenants x 50 VMs, back-fill 6 h ...
+[     0s] phase low: 350 VMs, 8 users
+[    62s] phase peak: 5000 VMs, 120 users
+[   306s] phase low: 350 VMs, 8 users
+ok=1169 failed=1 availability=99.91%
+{
+  "label": "stress",
+  "generated_at": "20261220T174730Z",
+  "phases": "low:60,peak:240,low:330",
+  "tick_seconds": 2.0,
+  "time_compression": "1 collector tick (5 min) = 2.0 s (150x)",
+  "vms_per_tenant": 50,
+  "tenants": 100,
+  "vm_scale": 1.0,
+  "duration_s": 660.4,
+  "max_vms": 5000,
+  "max_users": 120,
+  "requests": 19958,
+  "errors": 0,
+  "samples": 659200,
+  "whatif_posts": 1324,
+  "ingest_requests": 13184,
+  "ingest_p50_ms": 73.5,
+  "ingest_p95_ms": 2022.2,
+  "ingest_p99_ms": 3552.4,
+  "dashboard_api_p95_ms": 1832.7,
+  "throughput_samples_per_s": 998.1,
+  "throughput_req_per_s": 30.22,
+  "jobs": 1810,
+  "job_avg_ms": 1326.0,
+  "job_p95_ms": 3176.6,
+  "jobs_failed": 0,
+  "jobs_per_min": 164.44,
+  "cpu_cores_mean": 2.465,
+  "cpu_cores_peak": 7.673,
+  "api_cpu_pct_of_limit_mean": 27.0,
+  "api_cpu_pct_of_limit_peak": 112.3,
+  "mem_mb_mean": 1865,
+  "mem_mb_peak": 2219,
+  "max_replicas": {
+    "api": 4,
+    "worker": 10,
+    "dashboard": 1
+  },
+  "mean_replicas": {
+    "api": 2.58,
+    "worker": 7.19,
+    "dashboard": 1
+  },
+  "max_queue_length": 342,
+  "queue_drain_s": 0.0,
+  "over_provisioning_ratio": 0.48,
+  "under_provisioned_time_pct": 45.9,
+  "est_nodes_mean": 2.6,
+  "est_aws_cost_usd_month": 2504.81,
+  "est_cost_per_vm": 0.501,
+  "cost_usd_run_estimate": 0.0364,
+  "note": "autoscaled, 150x compression stress",
+  "timeseries": "stress_20261220T174730Z_timeseries.csv"
+}
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\stress_20261220T174730Z_timeseries.csv and stress_20261220T174730Z_summary.json

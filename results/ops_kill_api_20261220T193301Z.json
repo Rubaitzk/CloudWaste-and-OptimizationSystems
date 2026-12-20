@@ -1,0 +1,20 @@
+{
+  "scenario": "kill one of two api replicas",
+  "killed": "d19a45feee2f",
+  "killed_at_offset_s": 13,
+  "seconds_until_reconcile_started": 20.3,
+  "seconds_to_restore_replica": 0.5,
+  "probe_file": "probe_ops_kill_api_20261220T193301Z.csv",
+  "probe_requests": 206,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "01681df6a70a",
+    "d19a45feee2f"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}

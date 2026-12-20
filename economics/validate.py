@@ -213,6 +213,21 @@ def main() -> int:
            "Assignment 2 assumptions recalculated in the report text with the measured saving above; this script does not "
            "invent new inputs for them.", ""]
 
+    sess = sorted((ROOT / "results").glob("dashboard_sessions_*.csv"))
+    if sess:
+        foot = {l.split(",")[0][2:]: float(l.split(",")[1]) for l in sess[-1].read_text(encoding="utf-8").splitlines() if l.startswith("# ")}
+        data = [r for r in csv.reader(l for l in sess[-1].read_text(encoding="utf-8").splitlines() if not l.startswith("#"))][1:]
+        top = data[-1]
+        md += ["## Dashboard sessions (design assumption check)", "",
+               f"`{sess[-1].name}`: {top[0]} concurrent signed-in Streamlit sessions used {top[1]} MB in the dashboard container; "
+               f"marginal memory {foot.get('marginal_mb_per_session', 0):.2f} MB per idle session, first session "
+               f"{foot.get('first_session_mb_incl_app_and_shared_cache', 0):.0f} MB (app + shared `st.cache_data`). The design "
+               "assumed 0.4 GB per session and ~5 sessions per dashboard task, i.e. memory-driven dashboard scaling. Measured, "
+               "memory is not the constraint - CPU is (0.25 vCPU per task: median page load "
+               f"{top[2]} s at {top[0]} sessions). The measured compute lines above therefore contain one dashboard task; the "
+               "design's Peak node count (5 nodes, driven largely by dashboard memory) is higher than the measured layout needs. "
+               "Caveat: sessions were idle after load; interactive what-if/PDF actions use more CPU and some memory.", ""]
+
     if db_now is not None:
         md += [f"Live database size at generation time: {db_now / 1e9:.2f} GB (`pg_database_size`), includes all test/experiment tenants.", ""]
 

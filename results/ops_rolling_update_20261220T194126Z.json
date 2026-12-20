@@ -1,0 +1,84 @@
+{
+  "scenario": "rolling update v1.0 -> v1.1 (S2 headroom 1.20 -> 1.25) and rollback",
+  "tenant": 1,
+  "seconds_update": 30.4,
+  "seconds_rollback": 31.2,
+  "api_steps": [
+    {
+      "step": 1,
+      "replaced": "fc6f7a8c236d",
+      "seconds": 7.1
+    },
+    {
+      "step": 2,
+      "replaced": "31795679d839",
+      "seconds": 7.2
+    }
+  ],
+  "worker_steps": [
+    {
+      "step": 1,
+      "replaced": "cd051ea0e681",
+      "seconds": 8.1
+    },
+    {
+      "step": 2,
+      "replaced": "a17b027a7c46",
+      "seconds": 7.1
+    }
+  ],
+  "rollback_api_steps": [
+    {
+      "step": 1,
+      "replaced": "dafa2beb3f99",
+      "seconds": 7.1
+    },
+    {
+      "step": 2,
+      "replaced": "1fb9edd6c1c8",
+      "seconds": 8.0
+    }
+  ],
+  "rollback_worker_steps": [
+    {
+      "step": 1,
+      "replaced": "7790dbb9e793",
+      "seconds": 8.0
+    },
+    {
+      "step": 2,
+      "replaced": "3e0d044b402b",
+      "seconds": 7.1
+    }
+  ],
+  "s2_before_v1_0": {
+    "s2_vms": 12,
+    "s2_saving_usd": 1752.0
+  },
+  "s2_after_v1_1": {
+    "s2_vms": 10,
+    "s2_saving_usd": 1471.68
+  },
+  "s2_after_rollback_v1_0": {
+    "s2_vms": 12,
+    "s2_saving_usd": 1752.0
+  },
+  "probe_file": "probe_ops_rolling_update_20261220T194126Z.csv",
+  "probe_requests": 853,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "1fb9edd6c1c8",
+    "31795679d839",
+    "7ab3fd013020",
+    "7f619d06ebb5",
+    "dafa2beb3f99",
+    "fc6f7a8c236d"
+  ],
+  "versions_seen": [
+    "1.0",
+    "1.1"
+  ]
+}

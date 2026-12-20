@@ -112,6 +112,25 @@ def cost_rate(counts: dict[str, int]) -> tuple[int, float]:
     return nodes, round(nodes * cm.PRICE["ec2_m5_large"], 4)
 
 
+def rebuild_summary(out_dir: Path) -> Path:
+    """results/summary.csv = one row per run, rebuilt from every *_summary.json (union of columns, oldest first)."""
+    runs = []
+    for f in out_dir.glob("*_summary.json"):
+        d = json.loads(f.read_text(encoding="utf-8"))
+        if "label" in d and "generated_at" in d and "ingest_requests" in d:     # current format only
+            runs.append({k: (json.dumps(v) if isinstance(v, dict) else v) for k, v in d.items()})
+    runs.sort(key=lambda r: r["generated_at"])
+    fields: list[str] = []
+    for r in runs:
+        fields += [k for k in r if k not in fields]
+    path = out_dir / "summary.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
+        w.writeheader()
+        w.writerows(runs)
+    return path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--phases", default="low:90,normal:120,peak:180,normal:120,low:240")
@@ -325,17 +344,8 @@ def main() -> int:
         "cost_usd_run_estimate": round(sum(r["est_cost_usd_per_hour"] for r in all_rows) * a.sample_seconds / 3600, 4),
         "note": a.note, "timeseries": ts_path.name,
     }
-    flat = {k: (json.dumps(v) if isinstance(v, dict) else v) for k, v in summary.items()}
-    summ_path = out_dir / "summary.csv"
-    new = not summ_path.exists() or not summ_path.read_text(encoding="utf-8").startswith("label,")
-    if new and summ_path.exists():                        # keep the Stage 0 rows (old column set) in a side file
-        summ_path.rename(out_dir / "summary_stage0.csv")
-    with open(summ_path, "a", newline="", encoding="utf-8") as f:
-        w2 = csv.DictWriter(f, fieldnames=list(flat))
-        if new:
-            w2.writeheader()
-        w2.writerow(flat)
     (out_dir / f"{a.label}_{stamp}_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    rebuild_summary(out_dir)
     print(json.dumps(summary, indent=2))
     print(f"wrote {ts_path} and {a.label}_{stamp}_summary.json")
     return 0
