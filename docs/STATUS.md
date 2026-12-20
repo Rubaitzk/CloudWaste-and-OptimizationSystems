@@ -61,3 +61,117 @@
   it (verified: api and worker RestartCount 0 -> 1). Mid-job abrupt death uses `docker kill` + queue requeue + `docker compose up -d --scale`.
 - **No pushes** until the owner confirms (owner will rotate local secrets and force-push a cleaned history).
 
+## Disk-space investigation (2026-12-20, read-only - no prune or move executed)
+
+**Decision (pending owner confirmation):**
+- **Move the Docker Desktop data disk image from C: to E:** using Docker Desktop Settings > Resources >
+  Advanced > Disk image location (target e.g. `E:\Docker\wsl`), then Apply & restart. If done via CLI instead,
+  stop Docker Desktop first (`wsl --shutdown`), use `wsl --manage docker-desktop --move E:\WSL\docker-desktop`
+  (WSL 3.0.5 supports `--move`; UI is preferred because it moves the Docker data image setting). Verify the new
+  `docker_data.vhdx` location and that Docker starts with volumes intact. Do not move while Docker is running.
+- **Keep the repo on D:** (`D:\Hackathons\CloudWaste-and-OptimizationSystems`); do not re-clone to E:. Repo is
+  ~0.57 MiB, D: has 45.24 GB free and holds `results/`; only the Docker VHDX (11.06 GB) and host pip cache
+  (0.75 GB) are on C:.
+- **Safe prune after explicit confirmation only:** `docker builder prune` (build cache only) and
+  `docker image prune` (dangling images only, never `-a`, no volumes, no `docker system prune`). At snapshot:
+  build cache 466.6 MB (44.99 MB reclaimable per `docker system df`, 154.5 MB per `docker buildx du`), dangling
+  images none. Unused tagged images total ~2.64 GB (mongo:7, postgres:15, rabbitmq, nginx:latest, redis:7,
+  ubuntu) are not dangling and need separate explicit approval. Host pip cache purge (0.75 GB) is separate.
+- **Exports:** browser downloads default to `C:\Users\rubai\Downloads` (on C:); move the browser download
+  location to D:/E: before Stage 3/4 exports. Backend bulk loads stream to Postgres; no intermediate file.
+- **Stage 1 remains paused** until the disk move and free-space check are confirmed.
+
+**Evidence (`docs/evidence/machine_spec.txt`, new disk-layout section):**
+- Host free space: C: 1.03 GB initially (fluctuated 0.80-1.82 GB during checks) of 155 GB; D: 45.24 GB;
+  E: 149.32 GB.
+- Docker VHDX: `C:\Users\rubai\AppData\Local\Docker\wsl\disk\docker_data.vhdx` 10.953 GiB +
+  `wsl\main\ext4.vhdx` 0.102 GiB = 11.055 GiB on C:.
+- `docker system df`: Images 14 active 8, 4.504 GB (1.851 GB reclaimable); volumes 2.346 GB total
+  (`cloudwaste_pgdata` 2.388 GB is the largest, `synapselm_postgres_data` 75.59 MB); build cache 466.6 MB;
+  containers 2.986 MB.
+- Postgres inside pgdata: DB 1.29 GB, metrics 7,943,520 rows / 1.274 GB at 160.4 B/row, WAL 0.99 GB,
+  PGDATA 2.22 GiB. BuildKit pip-related layers total ~244 MB within the 466.6 MB cache; host pip cache 0.75 GB.
+- Repo 0.57 MiB; `results/` on D:; `seed_db.py` streams COPY to Postgres and writes only a JSON summary to
+  `results/`. Stage estimates: Stage 1 5,000-VM x 14-day ~3.23 GB metrics+indexes (4.5-5 GB PGDATA+WAL;
+  350-VM ~0.23 GB, 1,500-VM ~0.97 GB); Stage 5 monitoring 2-5 GB (15-day retention); Stage 7 raw output 2-5 GB;
+  plan Docker VHDX at ~20-23 GB (30 GB allocation on E: is ample).
+- **Guard added:** `python tasks.py disk` prints free space for all fixed drives and flags <10 GB;
+  `seed` and `seed-db` call the guard and refuse to start when any local drive is below 10 GB unless
+  `ALLOW_LOW_DISK=1` is explicitly set. Verified: `python tasks.py disk` flagged C: at 1.82 GB and 0.80 GB;
+  guard blocked the bulk-load target with return code 1. `pytest -q tests`: 12 passed.
+
+## Stage 1 - Data layer hardening and bulk loading (2026-12-20)
+
+**Done**
+- Migrations: `db/migrations/0001_init.sql`, `0002_metrics_partitioned.sql`, `0003_metrics_hourly.sql` + `db/migrate.py`
+  (advisory lock, `schema_migrations`, one transaction per migration, idempotent). API + worker run migrations at startup;
+  `services/api/schema.sql` removed. `0002` upgrades a legacy non-partitioned `metrics` table in place (rename/copy/drop).
+- Partitioning: `metrics` RANGE-partitioned by day on `ts` (UTC) + `metrics_default`; `db/maintenance.py` creates
+  `metrics_YYYYMMDD` partitions for today-30 .. today+3.
+- Roll-ups/retention: `metrics_hourly` (n, min/avg/p95/max cpu+mem per VM-hour) + `metrics_rollup_days`; worker
+  `maybe_maintenance` (Redis lock `maint:lock`, once per UTC day via `maint:last_day`, at startup + each loop) rolls up
+  finished UTC days then drops raw partitions older than `RAW_RETENTION_DAYS` (30) only after roll-up.
+- Bulk loader: `tools/seed_db.py` (COPY, ProcessPoolExecutor, `tasks.py seed-db`). 1,500 VMs x 14 days = 6,048,000 rows
+  in **77.08 s** (< 2 min target; 78,464 rows/s). 350 VMs x 14 days: 13.81 s. 100 VMs x 1 day smoke: 0.52 s.
+- Compose: api/worker build context = repo root (dockerfile path), `db/` copied into images; `.dockerignore` keeps `.env`
+  out; Postgres/Redis published on 127.0.0.1 only (POSTGRES_PORT/REDIS_PORT); `RAW_RETENTION_DAYS` env.
+- Evidence: `docs/evidence/explain_worker_stats_1500vm.txt`, `explain_dashboard_1500vm.txt`, `storage_sizing.md`;
+  `results/seed_db_*.json`; `tests/fixtures/analysis_snapshot.json`.
+- Tests: 12 pass (7 unit + 5 integration, `pytest.ini` marker; integration uses throwaway DB `cloudwaste_test`,
+  auto-skips without Postgres).
+- Note: another session added `tasks.py disk` + the 10 GB disk guard in the same working tree; those edits were swept
+  into commit 68061d1 (the whole `tasks.py` was staged with the loader) - keep them, they are useful.
+
+**Verified**
+- Fresh DB (`down -v` -> `up -d --build`): api log `migrations_applied=['0001_init','0002_metrics_partitioned','0003_metrics_hourly']`;
+  worker log `maintenance done created_partitions=34 rolled_days=0`; `schema_migrations` 3 rows; partitions
+  `metrics_20261120`..`metrics_20261223` + default.
+- Upgrade path (scratch DB with old schema + 1 row): 0002 copied the row, dropped `metrics_legacy`, relkind `p`.
+- Stage 0 seed re-run on the partitioned schema: rows routed to day partitions (Dec 6-20), 0 in default; after the
+  throttle-expiry tick the analysis numbers are **identical to Stage 0**: 16 idle / 40 over / 12 under / 52 right-sized;
+  S1 18/$2,102.40, S2 31/$3,924.48, S3 20/$1,937.21.
+- Roll-up/retention: cleared `maint:last_day` -> worker log `maintenance done created_partitions=0 rolled_days=14 dropped_partitions=[]`;
+  `metrics_hourly` 38,880 rows (Dec 6-19, today excluded); `metrics_rollup_days` 14 days.
+- EXPLAIN at 1,500 VMs / 6,048,000 rows (tenant 17): STATS_SQL 14.7 s (nested loop, PK index per VM; post-ANALYZE 19.8 s;
+  26.2 s with nestloop off); design-shaped tenant (40 VMs, 161k rows) 562 ms; dashboard queries <= 0.11 ms; `count(*)`
+  over 6M rows 720 ms (parallel seq scan). No extra index added (existing PK + (tenant_id, ts) index are used; a covering
+  index would cost ~0.6 GB with ~3 GB free).
+- Storage: measured 160.4 B/row (heap 68.3 + indexes 92.0) -> 1.39 MB per VM-month; month projections 0.485 / 2.08 /
+  6.93 GB for 350 / 1,500 / 5,000 VMs vs design 0.2 / 0.8 / 2.8 GB (rows match: 3.02M / 12.96M / 43.2M).
+- 5,000 VMs x 14 days NOT loaded (needs ~3.2 GB; C: had 2.07 GB free; vhdx 10.92 GB) -> reduced history for Peak in
+  Stage 7 (documented in `docs/evidence/storage_sizing.md`).
+
+**Known problems / notes**
+- First ingest still triggers analysis mid-backfill (60 s throttle) - unchanged from Stage 0.
+- Planner stats need `ANALYZE` after a bulk load (ran manually before the second EXPLAIN; autovacuum normally does it).
+- Windows: `localhost` adds ~2 s per Postgres connection (IPv6 fallback) -> tools/tests use 127.0.0.1.
+- Host Python packages needed for tests/tools: `pytest pandas redis psycopg[binary] psycopg-pool` (README updated).
+- Bulk-measurement tenants were deleted after measurements to keep disk usage low (demo tenants 1-3 remain).
+
+**Next**: Stage 2 - deterministic demand model + real what-if + strategy evaluation.
+
+**git log --oneline --graph -n 22** (as of this entry; the STATUS commit itself follows):
+```
+* 962c66e docs(stage1): EXPLAIN plans, storage sizing, seed_db results, README and design-vs-implementation updates
+* 81409d2 test(stage1): integration tests for migrations, partitions, roll-up/retention and fixed-seed regression
+* 68061d1 feat(stage1): tools/seed_db.py bulk loader (parallel COPY) and tasks.py seed-db target
+* 8eba345 fix(security): treat {var} interpolations as placeholders in the secret guard
+* 6f4cfce feat(stage1): numbered SQL migrations, daily-partitioned metrics, hourly roll-ups and worker maintenance
+* c1a8932 docs(security): record audit, guard and crash-recovery notes in STATUS and EVIDENCE_INDEX
+* 01a8b71 docs(ops): fix crash-recovery recipe (docker kill is a manual stop; use in-container SIGTERM)
+* 956d440 chore(security): add secret audit and pre-commit secret guard
+* 572349e merge: stage 0 docker verify
+* a80b51f docs(stage0): complete STATUS, EXPLAINED, EVIDENCE_INDEX and design-vs-implementation entries
+* c4d5fe9 exp(stage0): re-run low scenario on fresh stack (1 replica per service)
+* f447ab6 fix(stage0): load .env before importing simulator in run_scenario
+* 57daee3 exp(stage0): low scenario run (60 VMs, 3 ticks) results/summary.csv
+* e279867 docs(stage0): add machine spec and end-to-end verification evidence
+* 3dc3c2d docs(stage0): update README quick start to what actually worked; load .env in host experiment scripts
+* 643ce64 feat(stage0): add cross-platform task runner tasks.py (mirrors Makefile targets)
+* bc70995 chore(stage0): normalize line endings to LF and extend ignore rules
+* 5d3c1d4 fix(stage0): make nginx host port configurable via API_PORT (default 8080)
+* 9ac68de fix(stage0): resilient pip installs for slow proxy (300s timeout + pip cache mount)
+* bb8ce4f chore: import starter scaffold (api, worker, simulator, dashboard, experiments, economics, docs)
+```
+
+

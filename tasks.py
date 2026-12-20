@@ -1,15 +1,18 @@
 """Cross-platform task runner (mirrors the Makefile targets).
 
 Usage:  python tasks.py <target> [extra args...]
-Targets: up, down, reset, logs, seed, test, scale-low, scale-normal, scale-peak, ps, demo,
-         hooks, check-secrets
+Targets: up, down, reset, logs, seed, seed-db, test, scale-low, scale-normal, scale-peak, ps, demo,
+         hooks, check-secrets, disk
 """
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+DISK_WARN_GB = 10.0
+GB = 1024 ** 3
 
 
 def run(cmd, **kw):
@@ -26,6 +29,67 @@ def ensure_env():
     if not env.exists() and example.exists():
         shutil.copy(example, env)
         print("created .env from .env.example")
+
+
+def disk_roots():
+    if sys.platform != "win32":
+        roots = ["/"]
+        if ROOT.anchor and ROOT.anchor not in roots:
+            roots.append(ROOT.anchor)
+        return roots
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetLogicalDrives.restype = ctypes.c_uint
+    kernel32.GetDriveTypeW.argtypes = [ctypes.c_wchar_p]
+    kernel32.GetDriveTypeW.restype = ctypes.c_uint
+    mask = kernel32.GetLogicalDrives()
+    fixed = []
+    for i in range(26):
+        if mask & (1 << i):
+            root = f"{chr(ord('A') + i)}:\\"
+            if kernel32.GetDriveTypeW(root) == 3:
+                fixed.append(root)
+    return fixed
+
+
+def disk_space_rows():
+    rows = []
+    for root in disk_roots():
+        try:
+            usage = shutil.disk_usage(root)
+        except OSError:
+            continue
+        if usage.total:
+            rows.append((root, usage))
+    return rows
+
+
+def print_disk_space():
+    print(f"Disk free space (warning threshold: {DISK_WARN_GB:.1f} GB):")
+    low = []
+    for root, usage in disk_space_rows():
+        free_gb = usage.free / GB
+        total_gb = usage.total / GB
+        used_pct = 100 * usage.used / usage.total
+        marker = "  <-- LOW" if free_gb < DISK_WARN_GB else ""
+        print(f"  {root:<6} {free_gb:7.2f} GB free of {total_gb:7.2f} GB ({used_pct:5.1f}% used){marker}")
+        if free_gb < DISK_WARN_GB:
+            low.append(root)
+    print(f"  repo: {ROOT}")
+    return low
+
+
+def check_disk_space(before):
+    low = print_disk_space()
+    if low:
+        print(f"WARNING: {', '.join(low)} has less than {DISK_WARN_GB:.1f} GB free; refusing {before}.")
+        if os.environ.get("ALLOW_LOW_DISK") == "1":
+            print("ALLOW_LOW_DISK=1 is set - continuing despite low disk space.")
+            return True
+        print("Free space first, or set ALLOW_LOW_DISK=1 to override.")
+        return False
+    return True
 
 
 def target_up():
@@ -46,9 +110,18 @@ def target_logs():
 
 
 def target_seed():
+    if not check_disk_space("simulator back-fill/load"):
+        return 1
     return run(compose("--profile", "sim", "run", "--rm", "simulator",
                        "--tenants", "3", "--vms-per-tenant", "40", "--backfill-days", "14",
                        "--tick-seconds", "30", "--ticks", "10"))
+
+
+def target_seed_db():
+    """Bulk-load synthetic history straight into Postgres (tools/seed_db.py); extra args pass through."""
+    if not check_disk_space("bulk load"):
+        return 1
+    return run([sys.executable, "tools/seed_db.py", *sys.argv[2:]])
 
 
 def target_test():
@@ -87,11 +160,20 @@ def target_check_secrets():
     return run([sys.executable, "scripts/check_secrets.py", *sys.argv[2:]])
 
 
+def target_disk():
+    """Print free space for local disks and flag any drive below the 10 GB guard."""
+    print_disk_space()
+    return 0
+
+
 def target_demo():
     ensure_env()
     rc = run(compose("up", "-d", "--build"))
     if rc.returncode == 0:
-        target_seed()
+        seeded = target_seed()
+        seed_rc = seeded if isinstance(seeded, int) else getattr(seeded, "returncode", seeded)
+        if seed_rc:
+            return seed_rc
         print("Dashboard: http://localhost:8501   API docs: http://localhost:8080/docs")
     return rc
 
@@ -102,6 +184,7 @@ TARGETS = {
     "reset": target_reset,
     "logs": target_logs,
     "seed": target_seed,
+    "seed-db": target_seed_db,
     "test": target_test,
     "scale-low": target_scale_low,
     "scale-normal": target_scale_normal,
@@ -110,6 +193,7 @@ TARGETS = {
     "demo": target_demo,
     "hooks": target_hooks,
     "check-secrets": target_check_secrets,
+    "disk": target_disk,
 }
 
 
@@ -118,7 +202,8 @@ def main():
         print(__doc__)
         print("Available targets:", ", ".join(TARGETS))
         return 2
-    return TARGETS[sys.argv[1]]().returncode
+    result = TARGETS[sys.argv[1]]()
+    return result.returncode if hasattr(result, "returncode") else result
 
 
 if __name__ == "__main__":

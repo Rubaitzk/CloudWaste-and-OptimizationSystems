@@ -1,0 +1,263 @@
+=== worker STATS_SQL (tenant=17, 1500 VMs, 6,048,000 samples, WINDOW_DAYS=30) ===
+                                                                                                    QUERY PLAN                                                                                                    
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=279.56..665066.99 rows=12640 width=205) (actual time=1023.008..19822.355 rows=1500 loops=1)
+   Group Key: metrics.vm_id, v.instance_type, v.env
+   Buffers: shared hit=85377 read=110733
+   InitPlan 2 (returns $1)
+     ->  Result  (cost=9.79..9.80 rows=1 width=8) (actual time=0.633..0.761 rows=1 loops=1)
+           Buffers: shared hit=70 read=30
+           InitPlan 1 (returns $0)
+             ->  Limit  (cost=9.73..9.79 rows=1 width=8) (actual time=0.617..0.655 rows=1 loops=1)
+                   Buffers: shared hit=70 read=30
+                   ->  Merge Append  (cost=9.73..338635.16 rows=6045550 width=8) (actual time=0.607..0.643 rows=1 loops=1)
+                         Sort Key: metrics_36.ts DESC
+                         Buffers: shared hit=70 read=30
+                         ->  Index Only Scan Backward using metrics_20261120_tenant_id_ts_idx on metrics_20261120 metrics_37  (cost=0.12..8.14 rows=1 width=8) (actual time=0.018..0.019 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261121_tenant_id_ts_idx on metrics_20261121 metrics_38  (cost=0.12..8.14 rows=1 width=8) (actual time=0.006..0.007 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261122_tenant_id_ts_idx on metrics_20261122 metrics_39  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261123_tenant_id_ts_idx on metrics_20261123 metrics_40  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.004 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261124_tenant_id_ts_idx on metrics_20261124 metrics_41  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261125_tenant_id_ts_idx on metrics_20261125 metrics_42  (cost=0.12..8.14 rows=1 width=8) (actual time=0.004..0.004 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261126_tenant_id_ts_idx on metrics_20261126 metrics_43  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261127_tenant_id_ts_idx on metrics_20261127 metrics_44  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261128_tenant_id_ts_idx on metrics_20261128 metrics_45  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261129_tenant_id_ts_idx on metrics_20261129 metrics_46  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261130_tenant_id_ts_idx on metrics_20261130 metrics_47  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261201_tenant_id_ts_idx on metrics_20261201 metrics_48  (cost=0.12..8.14 rows=1 width=8) (actual time=0.004..0.004 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261202_tenant_id_ts_idx on metrics_20261202 metrics_49  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261203_tenant_id_ts_idx on metrics_20261203 metrics_50  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261204_tenant_id_ts_idx on metrics_20261204 metrics_51  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.002 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261205_tenant_id_ts_idx on metrics_20261205 metrics_52  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.002 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261206_tenant_id_ts_idx on metrics_20261206 metrics_53  (cost=0.42..5009.32 rows=198045 width=8) (actual time=0.084..0.084 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261207_tenant_id_ts_idx on metrics_20261207 metrics_54  (cost=0.42..10908.44 rows=431801 width=8) (actual time=0.036..0.037 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261208_tenant_id_ts_idx on metrics_20261208 metrics_55  (cost=0.42..10932.36 rows=432797 width=8) (actual time=0.033..0.034 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261209_tenant_id_ts_idx on metrics_20261209 metrics_56  (cost=0.42..10917.16 rows=432237 width=8) (actual time=0.033..0.034 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261210_tenant_id_ts_idx on metrics_20261210 metrics_57  (cost=0.42..10909.02 rows=431630 width=8) (actual time=0.038..0.039 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261211_tenant_id_ts_idx on metrics_20261211 metrics_58  (cost=0.42..10909.68 rows=431863 width=8) (actual time=0.033..0.034 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261212_tenant_id_ts_idx on metrics_20261212 metrics_59  (cost=0.42..10878.68 rows=430713 width=8) (actual time=0.031..0.031 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261213_tenant_id_ts_idx on metrics_20261213 metrics_60  (cost=0.42..10914.36 rows=432097 width=8) (actual time=0.033..0.033 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261214_tenant_id_ts_idx on metrics_20261214 metrics_61  (cost=0.42..10898.54 rows=431506 width=8) (actual time=0.029..0.030 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261215_tenant_id_ts_idx on metrics_20261215 metrics_62  (cost=0.42..10916.22 rows=432190 width=8) (actual time=0.028..0.028 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261216_tenant_id_ts_idx on metrics_20261216 metrics_63  (cost=0.42..10904.04 rows=431381 width=8) (actual time=0.031..0.031 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261217_tenant_id_ts_idx on metrics_20261217 metrics_64  (cost=0.42..10885.16 rows=430837 width=8) (actual time=0.029..0.029 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261218_tenant_id_ts_idx on metrics_20261218 metrics_65  (cost=0.42..10917.74 rows=432066 width=8) (actual time=0.031..0.031 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261219_tenant_id_ts_idx on metrics_20261219 metrics_66  (cost=0.42..11185.28 rows=432843 width=8) (actual time=0.026..0.026 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261220_tenant_id_ts_idx on metrics_20261220 metrics_67  (cost=0.42..6110.90 rows=233524 width=8) (actual time=0.026..0.026 rows=1 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2 read=2
+                         ->  Index Only Scan Backward using metrics_20261221_tenant_id_ts_idx on metrics_20261221 metrics_68  (cost=0.12..8.14 rows=1 width=8) (actual time=0.004..0.005 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261222_tenant_id_ts_idx on metrics_20261222 metrics_69  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_20261223_tenant_id_ts_idx on metrics_20261223 metrics_70  (cost=0.12..8.14 rows=1 width=8) (actual time=0.003..0.004 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+                         ->  Index Only Scan Backward using metrics_default_tenant_id_ts_idx on metrics_default metrics_71  (cost=0.12..8.14 rows=1 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                               Index Cond: ((tenant_id = 17) AND (ts IS NOT NULL))
+                               Heap Fetches: 0
+                               Buffers: shared hit=2
+   ->  Incremental Sort  (cost=269.77..420568.52 rows=1951359 width=49) (actual time=1014.731..7962.155 rows=6048000 loops=1)
+         Sort Key: metrics.vm_id, v.instance_type, v.env
+         Presorted Key: metrics.vm_id
+         Full-sort Groups: 1500  Sort Method: quicksort  Average Memory: 30kB  Peak Memory: 30kB
+         Pre-sorted Groups: 1500  Sort Method: quicksort  Average Memory: 412kB  Peak Memory: 412kB
+         Buffers: shared hit=85369 read=110733
+         ->  Nested Loop  (cost=0.28..294925.78 rows=1951359 width=49) (actual time=1011.846..4907.011 rows=6048000 loops=1)
+               Buffers: shared hit=85366 read=110733
+               ->  Index Scan using vms_pkey on vms v  (cost=0.28..114.97 rows=1500 width=33) (actual time=0.039..2.983 rows=1500 loops=1)
+                     Index Cond: (tenant_id = 17)
+                     Buffers: shared read=24
+               ->  Append  (cost=0.00..183.60 rows=1294 width=30) (actual time=0.723..2.857 rows=4032 loops=1500)
+                     Buffers: shared hit=85366 read=110709
+                     ->  Seq Scan on metrics_20261120 metrics_1  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261121 metrics_2  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261122 metrics_3  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261123 metrics_4  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261124 metrics_5  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261125 metrics_6  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261126 metrics_7  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261127 metrics_8  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261128 metrics_9  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261129 metrics_10  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261130 metrics_11  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261201 metrics_12  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261202 metrics_13  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261203 metrics_14  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261204 metrics_15  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261205 metrics_16  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Index Scan using metrics_20261206_pkey on metrics_20261206 metrics_17  (cost=0.42..7.93 rows=42 width=30) (actual time=0.019..0.101 rows=132 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5626 read=3488
+                     ->  Index Scan using metrics_20261207_pkey on metrics_20261207 metrics_18  (cost=0.42..12.35 rows=91 width=30) (actual time=0.028..0.122 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5725 read=7933
+                     ->  Index Scan using metrics_20261208_pkey on metrics_20261208 metrics_19  (cost=0.42..12.34 rows=91 width=30) (actual time=0.021..0.126 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5681 read=7926
+                     ->  Index Scan using metrics_20261209_pkey on metrics_20261209 metrics_20  (cost=0.42..12.34 rows=91 width=30) (actual time=0.021..0.122 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5762 read=7914
+                     ->  Index Scan using metrics_20261210_pkey on metrics_20261210 metrics_21  (cost=0.42..12.34 rows=91 width=30) (actual time=0.021..0.131 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5565 read=7934
+                     ->  Index Scan using metrics_20261211_pkey on metrics_20261211 metrics_22  (cost=0.42..12.34 rows=91 width=30) (actual time=0.026..0.126 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5779 read=7919
+                     ->  Index Scan using metrics_20261212_pkey on metrics_20261212 metrics_23  (cost=0.42..12.34 rows=91 width=30) (actual time=0.020..0.113 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5744 read=7922
+                     ->  Index Scan using metrics_20261213_pkey on metrics_20261213 metrics_24  (cost=0.42..12.35 rows=91 width=30) (actual time=0.029..0.129 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5663 read=7927
+                     ->  Index Scan using metrics_20261214_pkey on metrics_20261214 metrics_25  (cost=0.42..12.34 rows=91 width=30) (actual time=0.019..0.120 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5774 read=7912
+                     ->  Index Scan using metrics_20261215_pkey on metrics_20261215 metrics_26  (cost=0.42..12.35 rows=91 width=30) (actual time=0.019..0.109 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5669 read=7924
+                     ->  Index Scan using metrics_20261216_pkey on metrics_20261216 metrics_27  (cost=0.42..12.35 rows=91 width=30) (actual time=0.019..0.117 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5671 read=7928
+                     ->  Index Scan using metrics_20261217_pkey on metrics_20261217 metrics_28  (cost=0.42..12.34 rows=91 width=30) (actual time=0.019..0.115 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5742 read=7918
+                     ->  Index Scan using metrics_20261218_pkey on metrics_20261218 metrics_29  (cost=0.42..12.35 rows=91 width=30) (actual time=0.019..0.114 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5633 read=7930
+                     ->  Index Scan using metrics_20261219_pkey on metrics_20261219 metrics_30  (cost=0.42..12.35 rows=91 width=30) (actual time=0.029..0.126 rows=288 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5661 read=7928
+                     ->  Index Scan using metrics_20261220_pkey on metrics_20261220 metrics_31  (cost=0.42..8.71 rows=49 width=30) (actual time=0.019..0.079 rows=156 loops=1500)
+                           Index Cond: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                           Buffers: shared hit=5601 read=4176
+                     ->  Seq Scan on metrics_20261221 metrics_32  (cost=0.00..0.00 rows=1 width=48) (actual time=0.001..0.001 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261222 metrics_33  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_20261223 metrics_34  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+                     ->  Seq Scan on metrics_default metrics_35  (cost=0.00..0.00 rows=1 width=48) (actual time=0.000..0.000 rows=0 loops=1500)
+                           Filter: ((tenant_id = 17) AND (vm_id = v.vm_id) AND (ts >= ($1 - '30 days'::interval)))
+ Planning:
+   Buffers: shared hit=2362 read=60
+ Planning Time: 7.240 ms
+ JIT:
+   Functions: 256
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 12.002 ms, Inlining 76.371 ms, Optimization 492.591 ms, Emission 442.267 ms, Total 1023.231 ms
+ Execution Time: 19854.678 ms
+(258 rows)
+

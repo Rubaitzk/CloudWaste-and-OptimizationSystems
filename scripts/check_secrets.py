@@ -50,6 +50,8 @@ def is_placeholder(value: str) -> bool:
         return True
     if v.startswith("$") or v.startswith("<") or "${" in v:
         return True
+    if "{" in v and "}" in v:            # template/f-string interpolation such as {user}:{pw}@
+        return True
     if any(h in low for h in PLACEHOLDER_HINTS):
         return True
     if set(v) <= set("*x-_. "):      # things like *** xxx ---

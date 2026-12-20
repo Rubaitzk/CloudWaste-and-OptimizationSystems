@@ -1,16 +1,20 @@
 """Analysis worker. Pulls jobs from Redis, aggregates in SQL, applies analysis.py, writes results back.
 Stateless: scale with `docker compose up --scale worker=N`."""
 import json, logging, os, signal, socket, time
+from datetime import datetime, timezone
 import pandas as pd
 import redis
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 import analysis as A
+from db.maintenance import RAW_RETENTION_DAYS, run_maintenance
+from db.migrate import run_migrations
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 WINDOW_DAYS = int(os.getenv("WINDOW_DAYS", "30"))
+RETENTION_DAYS = int(os.getenv("RAW_RETENTION_DAYS", str(RAW_RETENTION_DAYS)))
 HOST = socket.gethostname()
 logging.basicConfig(level=logging.INFO, format='{"t":"%(asctime)s","lvl":"%(levelname)s","worker":"' + HOST + '","msg":"%(message)s"}')
 log = logging.getLogger("worker")
@@ -147,15 +151,49 @@ def handle(pool, job):
     log.info("job kind=%s tenant=%s status=%s vms=%s ms=%s", kind, tenant, status, n, ms)
 
 
+def maybe_maintenance(pool, rds):
+    """Daily maintenance (partitions, hourly roll-ups, raw retention), run by one elected worker via a Redis lock.
+
+    Called at startup and on every loop iteration: it does real work at most once per UTC day across all workers.
+    """
+    today = datetime.now(timezone.utc).date().isoformat()
+    if rds.get("maint:last_day") == today:
+        return
+    if not rds.set("maint:lock", 1, nx=True, ex=900):        # another worker is on it
+        return
+    try:
+        if rds.get("maint:last_day") == today:               # re-check under the lock
+            return
+        with pool.connection() as c:
+            with c.transaction():
+                res = run_maintenance(c, retention_days=RETENTION_DAYS)
+        rds.set("maint:last_day", today, ex=2 * 86400)
+        log.info("maintenance done created_partitions=%s rolled_days=%s dropped_partitions=%s",
+                 len(res["created_partitions"]), len(res["rolled_days"]), res["dropped_partitions"])
+    except Exception as e:
+        log.error("maintenance failed: %s", e)
+    finally:
+        try:
+            rds.delete("maint:lock")
+        except Exception:
+            pass
+
+
 def main():
     pool = ConnectionPool(DB_URL, min_size=1, max_size=4, kwargs={"row_factory": dict_row}, open=False)
     pool.open(wait=True, timeout=60)
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True, socket_timeout=30)
     stop = {"v": False}
     signal.signal(signal.SIGTERM, lambda *_: stop.update(v=True))   # graceful shutdown: finish current job
+    try:
+        run_migrations(DB_URL)                                    # in case the worker starts before any API replica
+    except Exception as e:
+        log.error("migrations failed: %s", e)
+        raise
     log.info("worker started")
     while not stop["v"]:
         try:
+            maybe_maintenance(pool, rds)                          # once per UTC day, Redis-locked (also at startup)
             item = rds.blpop("jobs", timeout=5)
             if item:
                 handle(pool, json.loads(item[1]))

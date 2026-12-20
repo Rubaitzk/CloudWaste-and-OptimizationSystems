@@ -1,0 +1,14 @@
+# Keep the build context small and make sure local secrets never enter an image.
+.git
+.env
+.venv
+.commandcode
+docs
+results
+tests
+experiments
+economics
+tools
+__pycache__
+*.pyc
+*.log

@@ -13,11 +13,11 @@ simulator/collector --HTTPS--> nginx (LB) --> api (xN) --> postgres
 ```bash
 cp .env.example .env              # change the passwords/tokens
 docker compose up -d --build      # postgres, redis, api, worker, nginx, dashboard
-curl localhost:8080/health        # -> {"status":"ok","host":"...","version":"1.0"}
+curl localhost:8080/health        # -> {"status":"ok","host":"...","version":"1.0"}  (schema migrations run at api/worker start)
 docker compose --profile sim run --rm simulator --tenants 3 --vms-per-tenant 40 --backfill-days 14 --tick-seconds 30 --ticks 10
 # dashboard: http://localhost:8501   API docs: http://localhost:8080/docs
 docker compose up -d --scale api=3 --scale worker=4      # manual scaling
-python -m pytest -q tests                               # unit tests (pip install pytest pandas)
+python -m pytest -q tests                               # unit + integration tests (pip install pytest pandas redis psycopg[binary] psycopg-pool)
 ```
 Notes (verified in Stage 0 on Windows 10 + Docker Desktop):
 - The first analysis job may run while the 14-day back-fill is still arriving; the 60 s per-tenant throttle
@@ -33,6 +33,20 @@ Notes (verified in Stage 0 on Windows 10 + Docker Desktop):
 Experiments: `python experiments/run_scenario.py --scenario low|normal|peak --note "api=2 worker=3"` (needs `pip install requests`).
 Cost model: `python economics/cost_model.py`.
 
+## Data layer (Stage 1)
+- **Migrations**: numbered SQL files in `db/migrations/*.sql`, applied at API and worker startup by `db/migrate.py`
+  (Postgres advisory lock so several replicas can start together; applied versions recorded in `schema_migrations`).
+- **Partitions**: `metrics` is daily RANGE-partitioned on `ts` (UTC days) with a `metrics_default` safety-net partition;
+  partitions are named `metrics_YYYYMMDD`.
+- **Roll-ups + retention**: `metrics_hourly` stores per-VM-hour `n, min, avg, p95, max` for cpu and mem. One elected
+  worker (Redis lock) runs daily maintenance: creates partitions for today-30 .. today+3, rolls up finished UTC days,
+  then detaches/drops raw partitions older than `RAW_RETENTION_DAYS` (default 30) - only after their roll-up is recorded.
+- **Bulk loader**: `python tools/seed_db.py --vms 1500 --tenants 1 --days 14 --seed 1` (or `python tasks.py seed-db --vms ...`)
+  generates fleets with the simulator generator and COPYs them directly into Postgres through the localhost-only port
+  `POSTGRES_PORT` (5432). Needs `pip install "psycopg[binary]"`. Measured: 1,500 VMs x 14 days (6,048,000 rows) in 77 s.
+- Integration tests (`tests/test_data_layer.py`) use a throwaway database and skip automatically when Postgres is not
+  reachable; the fixed-seed regression snapshot is `tests/fixtures/analysis_snapshot.json`.
+
 ## Before you commit (secret guard)
 ```bash
 python tasks.py hooks            # once per clone: git config core.hooksPath .githooks
@@ -45,9 +59,13 @@ python tasks.py check-secrets    # full scan of tracked files (add --staged for 
 - `.env` is gitignored; only `.env.example` (placeholders only) is committed.
 
 ## Layout
-`services/{api,worker,simulator,dashboard}` - containers | `nginx/` - load balancer | `experiments/` - load tests + availability probe |
+`services/{api,worker,simulator,dashboard}` - containers | `db/` - migrations, migration runner, maintenance helpers |
+`nginx/` - load balancer | `experiments/` - load tests + availability probe | `tools/` - bulk loader (`seed_db.py`) |
 `economics/` - cost model | `tests/` | `tasks.py` - cross-platform task runner | `docs/` - plan, runbook, report outline, viva checklist | `AGENTS.md` - instructions for the coding agent.
 
 ## Status
-See `docs/STATUS.md`. Verified so far (Stage 0): Docker build/compose on Windows 10 + Docker Desktop, nginx scale-out and
-replica kill, simulator back-fill, dashboard findings, `docker stats` parsing in the experiment runner, 7 unit tests.
+See `docs/STATUS.md`. Verified so far:
+- Stage 0: Docker build/compose on Windows 10 + Docker Desktop, nginx scale-out and replica kill, simulator back-fill,
+  dashboard findings, `docker stats` parsing in the experiment runner, 7 unit tests.
+- Stage 1: migrations on fresh/legacy DBs, daily partitioning + default partition, worker roll-up/retention maintenance,
+  bulk loader (1,500 VMs x 14 days in 77 s), EXPLAIN at 1,500 VMs, storage sizing; 12 tests (7 unit + 5 integration).

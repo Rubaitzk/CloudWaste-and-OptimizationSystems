@@ -1,4 +1,6 @@
--- Schema for the Cloud Resource Waste Detection service (multi-tenant, tenant_id on every row)
+-- 0001_init.sql - base schema (tenants, catalogue, inventory, analysis outputs, job log, billing meter).
+-- The partitioned metrics table is created in 0002_metrics_partitioned.sql.
+
 CREATE TABLE IF NOT EXISTS tenants (
   id SERIAL PRIMARY KEY,
   name TEXT UNIQUE NOT NULL,
@@ -28,16 +30,6 @@ CREATE TABLE IF NOT EXISTS vms (
   owner TEXT,
   PRIMARY KEY (tenant_id, vm_id)
 );
-
-CREATE TABLE IF NOT EXISTS metrics (
-  tenant_id INT NOT NULL,
-  vm_id TEXT NOT NULL,
-  ts TIMESTAMPTZ NOT NULL,
-  cpu_pct REAL NOT NULL,
-  mem_pct REAL NOT NULL,
-  PRIMARY KEY (tenant_id, vm_id, ts)          -- idempotent retries (de-duplication)
-);
-CREATE INDEX IF NOT EXISTS metrics_ts_idx ON metrics (tenant_id, ts);
 
 CREATE TABLE IF NOT EXISTS findings (
   tenant_id INT NOT NULL,
