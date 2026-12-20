@@ -3,3 +3,7 @@ __pycache__/
 *.pyc
 results/raw_*.json
 .venv/
+node_modules/
+*.log
+docs/stages/
+.commandcode/
