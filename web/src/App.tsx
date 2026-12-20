@@ -38,7 +38,7 @@ export default function App() {
           <Route path="/billing" element={<Billing />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/architecture" element={<Architecture />} />
-          <Route path="/control" element={<Control />} />
+          <Route path="/control-room" element={<Control />} />
           <Route path="/tour" element={<Tour />} />
         </Route>
         <Route path="*" element={<Navigate to={me ? "/overview" : "/welcome"} replace />} />

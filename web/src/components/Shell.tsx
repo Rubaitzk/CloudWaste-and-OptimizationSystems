@@ -16,7 +16,7 @@ const WORKSPACE = [
 ];
 const HOOD = [
   { to: "/architecture", label: "Architecture", icon: Network },
-  { to: "/control", label: "Load control room", icon: Gauge },
+  { to: "/control-room", label: "Load control room", icon: Gauge },
   { to: "/tour", label: "Project tour", icon: BookOpen },
 ];
 const TITLES: Record<string, string> = Object.fromEntries([...WORKSPACE, ...HOOD].map((n) => [n.to, n.label]));

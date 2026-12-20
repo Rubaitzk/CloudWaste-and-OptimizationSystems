@@ -34,6 +34,7 @@ def main() -> int:
     ap.add_argument("--dark", action="store_true")
     ap.add_argument("--mobile", action="store_true")
     ap.add_argument("--welcome", action="store_true", help="also capture the welcome page")
+    ap.add_argument("--admin", action="store_true", help="store the operator token from .env for the control room")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -42,6 +43,8 @@ def main() -> int:
         ctx = b.new_context(viewport={"width": 390, "height": 844} if a.mobile else {"width": 1440, "height": 900},
                             device_scale_factor=1)
         page = ctx.new_page()
+        if a.admin:
+            page.add_init_script(f"localStorage.setItem('cw.admin', {os.getenv('ADMIN_TOKEN', '')!r})")
         if a.dark:
             page.add_init_script("localStorage.setItem('cw.theme','dark')")
         page.goto(f"{BASE}/welcome")
@@ -68,9 +71,12 @@ def main() -> int:
         time.sleep(1.5)
         suffix = ("-dark" if a.dark else "") + ("-mobile" if a.mobile else "")
         for name in a.pages.split(","):
-            page.goto(f"{BASE}/{name}")
-            page.wait_for_load_state("networkidle")
-            time.sleep(2.0)
+            page.goto(f"{BASE}/{name}", wait_until="domcontentloaded")
+            try:
+                page.wait_for_load_state("networkidle", timeout=8000)
+            except Exception:
+                pass                                   # live pages poll constantly; capture anyway
+            time.sleep(3.0)
             page.screenshot(path=str(out / f"{name.replace('/', '_')}{suffix}.png"), full_page=True)
             print(f"captured {name}")
         b.close()

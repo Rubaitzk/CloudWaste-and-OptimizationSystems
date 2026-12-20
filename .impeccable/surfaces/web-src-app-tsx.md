@@ -18,7 +18,7 @@ one blue accent: colour, rules and figures all carry meaning.
 
 OWN-WORLD: Shell in deep spruce ink (#10302B) with a cool paper ground (#F4F6F5) and white working sheets ruled with hairlines;
 figures in tabular lining numerals, right-aligned, negatives as minus with sign colour; savings in ledger green, risk in amber,
-critical in brick red, data series in ink-blue and teal. One workhorse grotesk (Schibsted Grotesk, a news-publisher face) for everything; mono (Red Hat Mono) only for VM ids and
+critical in brick red, data series in ink-blue and teal. One workhorse grotesk (Hanken Grotesk; chosen because its tabular figures keep punctuation tight) for everything; mono (Red Hat Mono) only for VM ids and
 code. Flat surfaces, hairline rules, a double rule under every total - no glass, gradients or glows.
 
 STORY: The visitor signs up as a pretend company, sees spend, waste and a safe saving with its risk within seconds, opens a VM
