@@ -94,3 +94,16 @@ Stage 9 (real cloud) stays out of scope: the demo runs on your laptop.
 1. Screen list confirmed: build all 11 screens in the order of work above.
 2. Control room may start load and kill containers from the browser (laptop only, admin login).
 3. The Streamlit dashboard keeps running alongside (port 8501) as the original Stage 3 deliverable.
+
+## 8. Coverage of the Deliverable 3 brief (Track A - Cloud Resource Management; also Docker scaling/monitoring and load balancing)
+
+| Brief section | Where it is shown | Gap to close |
+|---|---|---|
+| 3.1 Working system: workflow, role of each technology, component interaction, data storage/processing, design vs implementation, accessible during demo | Customer workspace + Architecture (live) + Project tour; runs on the laptop | Architecture page must show a "design vs implementation" toggle (AWS design vs what runs) |
+| 3.2 Deployment and resource management: resources used, their configuration and their costs | Architecture page resource panel; report section 3 | **Add** a resource inventory (each container: image, replicas, CPU/memory limits, storage, AWS equivalent, $/month) generated from `docker-compose.yml` + live state |
+| 3.3 Low / Normal / Peak table + explanations + screenshots/monitoring records | Load control room (live), Project tour (measured table and charts), `docs/EXPERIMENT_RESULTS.md` | Screenshots of Grafana/control room during runs (step 6) |
+| 3.4 >= 2 operational scenarios incl. one update + implications | Control room (kill, recover), Project tour (rolling update, backup/restore results) | **Add** a "rolling update" button to the control room so the update is shown live, not only from results |
+| 3.5 A Provider: consumption, compute/storage/network cost, opex, pricing, revenue under usage levels, utilisation/profit | Price analytics + Project tour economics; `docs/ECONOMICS_VALIDATION.md` | **Add** revenue computed with `billing.py` under plan mixes at Low/Normal/Peak (needs Assignment 2 Table 15) |
+| 3.5 B Customer: cost of service, cost per user/request/job, benefit, low vs peak cost, saving vs an alternative | Billing + Price analytics + sandbox | **Add** cost per analysis job and per what-if run; **add** a priced comparison with alternatives (do nothing, spreadsheet, in-house tool, AWS Compute Optimizer / Trusted Advisor) with prices checked online |
+| 3.5 Compare initial estimates with implementation-derived costs | `economics/validate.py` estimate-vs-measured table | AWS prices re-verified online (step 1) |
+| 4 Evidence: prototype, source and config, deployment instructions | Repo, README, `python tasks.py demo` | Final document + demo script (step 7) |
