@@ -1,0 +1,111 @@
+{
+  "uid": "cloudwaste-overview",
+  "title": "CloudWaste - Service, Queue and Latency",
+  "tags": ["cloudwaste"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "CPU by container (cores)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum by (service) (cloudwaste_container_cpu_cores)", "legendFormat": "{{name}}"}
+      ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Memory by container (bytes)",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum by (service) (cloudwaste_container_memory_bytes)", "legendFormat": "{{name}}"}
+      ]
+    },
+    {
+      "id": 3, "type": "stat", "title": "Running CloudWaste containers",
+      "gridPos": {"h": 5, "w": 6, "x": 0, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum(cloudwaste_container_count)"}
+      ]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Queue: waiting jobs",
+      "gridPos": {"h": 5, "w": 6, "x": 6, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "max(cloudwaste_queue_jobs)"}]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Queue: processing jobs",
+      "gridPos": {"h": 5, "w": 6, "x": 12, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "max(cloudwaste_queue_processing)"}]
+    },
+    {
+      "id": 6, "type": "stat", "title": "Dead-letter jobs",
+      "gridPos": {"h": 5, "w": 6, "x": 18, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [{"refId": "A", "expr": "max(cloudwaste_queue_dead)"}]
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "API requests/s",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum by (route) (rate(cloudwaste_api_requests_total[1m]))", "legendFormat": "{{route}}"}
+      ]
+    },
+    {
+      "id": 8, "type": "timeseries", "title": "Ingest samples/s",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 13},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "sum(rate(cloudwaste_ingest_samples_total[1m]))", "legendFormat": "samples/s"}
+      ]
+    },
+    {
+      "id": 9, "type": "timeseries", "title": "Ingest latency p95 (s)",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 21},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (le) (rate(cloudwaste_api_request_duration_seconds_bucket{route=\"/v1/ingest\"}[2m])))", "legendFormat": "ingest p95"}
+      ]
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "Worker job duration p95 (s) and DB pool",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 21},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "histogram_quantile(0.95, sum by (le, kind) (rate(cloudwaste_worker_job_duration_seconds_bucket[2m])))", "legendFormat": "job p95 {{kind}}"},
+        {"refId": "B", "expr": "max(cloudwaste_db_pool_connections)", "legendFormat": "API DB pool connections"}
+      ]
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Service replicas observed by Prometheus",
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 29},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []},
+      "targets": [
+        {"refId": "A", "expr": "count by (job) (up{job=~\"cloudwaste-.*\"})", "legendFormat": "{{job}}"}
+      ]
+    },
+    {
+      "id": 12, "type": "text", "title": "Scaling events",
+      "gridPos": {"h": 5, "w": 24, "x": 0, "y": 37},
+      "options": {"content": "Autoscaler decisions are logged to `results/scaling_events.csv` (Stage 6). Use the file alongside the containers/queue panels above."}
+    }
+  ]
+}
