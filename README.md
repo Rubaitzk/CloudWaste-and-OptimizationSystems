@@ -13,19 +13,30 @@ simulator/collector --HTTPS--> nginx (LB) --> api (xN) --> postgres
 ```bash
 cp .env.example .env              # change the passwords/tokens
 docker compose up -d --build      # postgres, redis, api, worker, nginx, dashboard
-curl localhost:8080/health
+curl localhost:8080/health        # -> {"status":"ok","host":"...","version":"1.0"}
 docker compose --profile sim run --rm simulator --tenants 3 --vms-per-tenant 40 --backfill-days 14 --tick-seconds 30 --ticks 10
 # dashboard: http://localhost:8501   API docs: http://localhost:8080/docs
 docker compose up -d --scale api=3 --scale worker=4      # manual scaling
-python -m pytest -q tests                               # unit tests (pip install pandas pytest)
+python -m pytest -q tests                               # unit tests (pip install pytest pandas)
 ```
+Notes (verified in Stage 0 on Windows 10 + Docker Desktop):
+- The first analysis job may run while the 14-day back-fill is still arriving; the 60 s per-tenant throttle
+  (`ANALYSIS_MIN_INTERVAL`) queues the next one on a later tick, after which findings are complete.
+- **If port 8080 is already in use** (some Windows machines have it taken, e.g. by a backup agent): put `API_PORT=8081`
+  and `API_URL=http://localhost:8081` in `.env`, then use `curl localhost:8081/health` and `http://localhost:8081/docs`.
+  The host-run experiment scripts read `API_URL`, `ADMIN_TOKEN`, `POSTGRES_USER`, `POSTGRES_DB` and
+  `COMPOSE_PROJECT_NAME` from `.env` when they are not already set in the environment.
+- **Windows:** `make` is unavailable - use the cross-platform task runner `python tasks.py <target>`
+  (`up`, `down`, `reset`, `logs`, `seed`, `test`, `scale-low`, `scale-normal`, `scale-peak`, `ps`, `demo`).
+  Use `Copy-Item .env.example .env` instead of `cp`.
+
 Experiments: `python experiments/run_scenario.py --scenario low|normal|peak --note "api=2 worker=3"` (needs `pip install requests`).
 Cost model: `python economics/cost_model.py`.
 
 ## Layout
 `services/{api,worker,simulator,dashboard}` - containers | `nginx/` - load balancer | `experiments/` - load tests + availability probe |
-`economics/` - cost model | `tests/` | `docs/` - plan, runbook, report outline, viva checklist | `AGENTS.md` - instructions for the coding agent.
+`economics/` - cost model | `tests/` | `tasks.py` - cross-platform task runner | `docs/` - plan, runbook, report outline, viva checklist | `AGENTS.md` - instructions for the coding agent.
 
 ## Status
-See `docs/STATUS.md`. Verified so far (outside Docker, real Postgres 16 + Redis): ingestion, analysis, S1-S3, what-if, job log, unit tests, experiment runner (docker calls mocked).
-**Not yet verified:** Docker build/compose, nginx scaling, real `docker stats` parsing (the dashboard renders correctly in Streamlit's AppTest against the live DB, but was not run inside its container) -> that is Stage 0 in `AGENTS.md`.
+See `docs/STATUS.md`. Verified so far (Stage 0): Docker build/compose on Windows 10 + Docker Desktop, nginx scale-out and
+replica kill, simulator back-fill, dashboard findings, `docker stats` parsing in the experiment runner, 7 unit tests.

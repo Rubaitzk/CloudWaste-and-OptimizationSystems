@@ -17,6 +17,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "economics"))
 import simulator as sim            # reuse fleet + sample generator
 import cost_model as cm
 
+
+def _load_dotenv(path: Path) -> None:
+    """Pick up API_URL / ADMIN_TOKEN / POSTGRES_* from repo .env when not already set in the environment."""
+    if path.exists():
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
 SCENARIOS = {  # design planning numbers from Assignment 2 Table 10
     "low":    dict(vms=350,  tenants=10, users=8,   design=cm.DESIGN[0]),
     "normal": dict(vms=1500, tenants=30, users=32,  design=cm.DESIGN[1]),
