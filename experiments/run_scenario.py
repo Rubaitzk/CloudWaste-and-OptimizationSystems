@@ -12,10 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services" / "simulator"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "economics"))
-import simulator as sim            # reuse fleet + sample generator
-import cost_model as cm
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _load_dotenv(path: Path) -> None:
@@ -28,7 +25,12 @@ def _load_dotenv(path: Path) -> None:
                 os.environ.setdefault(k.strip(), v.strip())
 
 
-_load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+_load_dotenv(ROOT / ".env")        # must run before importing simulator: it reads API_URL at import time
+
+sys.path.insert(0, str(ROOT / "services" / "simulator"))
+sys.path.insert(0, str(ROOT / "economics"))
+import simulator as sim            # reuse fleet + sample generator
+import cost_model as cm
 
 SCENARIOS = {  # design planning numbers from Assignment 2 Table 10
     "low":    dict(vms=350,  tenants=10, users=8,   design=cm.DESIGN[0]),
