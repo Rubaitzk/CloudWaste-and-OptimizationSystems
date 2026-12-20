@@ -122,7 +122,9 @@ def rejections(stats, cat, cfg, strategy: str) -> int:
     return 0
 
 
-def evaluate_seed(seed: int, timestamps: list[datetime], cfg: dict) -> list[dict]:
+def evaluate_seed(seed: int, timestamps: list[datetime], cfg: dict, eval_timestamps: list[datetime] | None = None) -> list[dict]:
+    """Plan on `timestamps`; measure the what-if on `eval_timestamps` (defaults to the same window = in-sample)."""
+    eval_timestamps = eval_timestamps or timestamps
     fleet = assignment1_fleet(seed)
     stats, cat = build_stats(fleet, timestamps)
     stats["classification"] = A.classify(stats, cfg)
@@ -142,7 +144,7 @@ def evaluate_seed(seed: int, timestamps: list[datetime], cfg: dict) -> list[dict
 
     out = []
     for strategy, (new_types, scheduled) in plans.items():
-        res = simulate_whatif(models, timestamps, CATALOG, new_types=new_types, scheduled_off=scheduled, tz_name="UTC")
+        res = simulate_whatif(models, eval_timestamps, CATALOG, new_types=new_types, scheduled_off=scheduled, tz_name="UTC")
         before = res["cost_before"]
         after = res["cost_after"]
         saving = before - after
@@ -170,7 +172,9 @@ def write_markdown(rows: list[dict], path: Path, cfg: dict, seed_spec: str):
     df = pd.DataFrame(rows)
     lines = [
         "# Strategy evaluation results (Stage 2)", "",
-        f"Command: `python experiments/strategy_eval.py --seeds {seed_spec}`", "",
+        f"Command: `python experiments/strategy_eval.py --seeds {seed_spec}{' --holdout' if cfg.get('_holdout') else ''}`", "",
+        ("Window: plans built on days 1-14, what-if measured on the following 14 days (out-of-sample)." if cfg.get("_holdout")
+         else "Window: plans built and measured on the same 14 days (in-sample)."), "",
         "Assignment 1 40-VM fleet (16 m5.large, 14 m5.xlarge, 8 m5.2xlarge, 2 m5.4xlarge; four workload profiles), "
         "14 days at 5-minute samples, deterministic simcore demand model. Values are mean +/- sample sd across seeds; "
         "risk = share of samples above 85% utilisation after the change (S3 = dev/test off-hours busy risk), "
@@ -220,14 +224,19 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "results" / "strategy_eval.csv"))
     ap.add_argument("--markdown", default=str(ROOT / "docs" / "RESULTS_STRATEGIES.md"))
     ap.add_argument("--no-markdown", action="store_true")
+    ap.add_argument("--holdout", action="store_true",
+                    help="measure the what-if on the NEXT --days window (out-of-sample) instead of the planning window")
     a = ap.parse_args()
     seeds = parse_seeds(a.seeds)
     steps = int(a.days * 24 * 60 / a.step_min)
     timestamps = [FIXED_NOW - timedelta(minutes=a.step_min * i) for i in range(steps, -1, -1)]
+    eval_ts = [t + timedelta(days=a.days) for t in timestamps] if a.holdout else None
     cfg = A.default_cfg()
     all_rows = []
     for seed in seeds:
-        rows = evaluate_seed(seed, timestamps, cfg)
+        rows = evaluate_seed(seed, timestamps, cfg, eval_ts)
+        for r in rows:
+            r["window"] = "holdout" if a.holdout else "in-sample"
         all_rows.extend(rows)
         best = ", ".join(f"{r['strategy']}: {r['saving_pct']}%/${r['saving_usd']} risk {r['risk_pct']}%" for r in rows)
         print(f"seed {seed}: {best}", flush=True)
@@ -239,6 +248,7 @@ def main() -> int:
     if not a.no_markdown:
         md = Path(a.markdown)
         md.parent.mkdir(parents=True, exist_ok=True)
+        cfg["_holdout"] = a.holdout
         write_markdown(all_rows, md, cfg, a.seeds)
     print(f"wrote {out}")
     if not a.no_markdown:
