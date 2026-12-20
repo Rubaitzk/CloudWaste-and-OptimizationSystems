@@ -1,0 +1,12 @@
+# Host-side tools: tests, experiments, autoscaler, economics, monitoring exporter (versions verified on the team laptop).
+# Containers pin their own versions in services/*/requirements.txt.
+pytest==9.2.0
+pandas==2.3.3
+redis==5.2.1
+psycopg[binary]==3.2.3
+psycopg-pool==3.3.4
+requests==2.34.2
+PyYAML==6.0.3
+matplotlib==3.10.8
+prometheus-client==0.25.0
+playwright==1.49.1   # experiments/dashboard_*.py; uses installed Edge (--channel msedge) if Chromium cannot be downloaded
