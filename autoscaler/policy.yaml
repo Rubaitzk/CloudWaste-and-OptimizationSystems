@@ -1,0 +1,49 @@
+# Autoscaling policy - Assignment 2 Table 11 in simplified form. Times are in design seconds; in experiment mode they
+# are divided by `experiment_mode.compression` (state the factor in the report).
+interval_s: 10                 # how often signals are read (real seconds, not compressed)
+kill_switch_file: autoscaler/STOP   # if this file exists the autoscaler only logs, never scales
+events_csv: results/scaling_events.csv
+
+experiment_mode:
+  enabled: false               # --experiment on the command line overrides this
+  compression: 10              # 2 min -> 12 s, 15 min -> 90 s, cooldown 3 min -> 18 s
+
+services:
+  api:
+    min: 2
+    max: 6
+    signal: cpu_pct_of_limit   # mean CPU of the api replicas as % of their 0.5 vCPU limit (docker stats)
+    scale_out_above: 60
+    scale_out_for_s: 120       # breach must last 2 min
+    scale_in_below: 30
+    scale_in_for_s: 900        # 15 min below before removing a replica
+    step: 1
+    cooldown_s: 180
+
+  worker:
+    min: 1
+    max: 10
+    signal: backlog_per_worker # waiting jobs in Redis / running workers
+    scale_out_above: 5
+    scale_out_for_s: 0         # act on the first reading above the threshold
+    scale_in_below: 0.0001     # i.e. queue empty
+    scale_in_for_s: 600        # queue empty for 10 min
+    step: 1
+    cooldown_s: 120
+
+  dashboard:
+    min: 1
+    max: 1                     # one Streamlit container locally (fixed host port 8501): decisions are logged only
+    signal: mem_pct_of_limit
+    scale_out_above: 65
+    scale_out_for_s: 120
+    scale_in_below: 35
+    scale_in_for_s: 900
+    step: 1
+    cooldown_s: 180
+
+prewarm:                       # scheduled pre-warming (07:30 weekdays) - also triggerable with --prewarm-now
+  - cron_weekdays: [0, 1, 2, 3, 4]
+    at_utc: "07:30"
+    set: { api: 3, worker: 3 }
+    hold_s: 1800               # scale-in is suppressed for this long after pre-warming
