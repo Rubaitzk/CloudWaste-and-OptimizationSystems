@@ -1,0 +1,39 @@
+Dependency scan: pip-audit 2.7.3 run 2026-12-20T16:50Z against each services/*/requirements.txt (command: pip-audit -r <file>).
+Action taken: simulator requests 2.32.3 -> 2.33.0 (drop-in patch release).
+Not upgraded (accepted risk, documented in DESIGN_VS_IMPLEMENTATION): starlette (needs a FastAPI major upgrade; API sits behind nginx with body-size limits), pillow/tornado (transitive via streamlit/reportlab; dashboard is a local demo, no image upload).
+
+== services/api/requirements.txt
+Found 7 known vulnerabilities in 1 package
+Name      Version ID              Fix Versions
+--------- ------- --------------- ------------
+starlette 0.41.3  PYSEC-2026-161  1.0.1
+starlette 0.41.3  PYSEC-2026-249  1.3.1
+starlette 0.41.3  PYSEC-2026-248  1.3.0
+starlette 0.41.3  PYSEC-2026-1942 0.49.1
+starlette 0.41.3  PYSEC-2026-1941 0.47.2
+starlette 0.41.3  PYSEC-2026-2281 1.1.0
+starlette 0.41.3  PYSEC-2026-2280 1.1.0
+== services/dashboard/requirements.txt
+pillow    11.3.0  GHSA-jg86-v3jv-hrpm 13.0.0
+pillow    11.3.0  GHSA-f2g6-542v-9j58 13.0.0
+pillow    11.3.0  GHSA-5xm2-6676-qcp9 13.0.0
+pillow    11.3.0  GHSA-gg2r-wvfm-q9rx 13.0.0
+pillow    11.3.0  GHSA-332p-7hrc-92wf 13.0.0
+pillow    11.3.0  GHSA-24rc-8hj2-v98c 13.0.0
+pillow    11.3.0  GHSA-mrfp-p49p-3hf2 13.0.0
+pillow    11.3.0  GHSA-g7cr-3p24-7wf7 13.0.0
+pillow    11.3.0  GHSA-78g4-xqwv-q3g8 13.0.0
+pillow    11.3.0  GHSA-xcvg-w56q-r89m 13.0.0
+pillow    11.3.0  GHSA-wqgw-9xfh-qf2g 13.0.0
+tornado   6.5.10  GHSA-pcg2-g6cj-q92c 6.6
+tornado   6.5.10  GHSA-r4j5-9xpp-3985 6.6
+tornado   6.5.10  GHSA-pw9p-v7r6-gx4p 6.6
+tornado   6.5.10  GHSA-5cjw-f85j-cv6r 6.6.1
+== services/simulator/requirements.txt
+Found 2 known vulnerabilities in 1 package
+Name     Version ID              Fix Versions
+-------- ------- --------------- ------------
+requests 2.32.3  PYSEC-2026-1872 2.32.4
+requests 2.32.3  PYSEC-2026-2275 2.33.0
+== services/worker/requirements.txt
+No known vulnerabilities found
