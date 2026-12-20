@@ -4,10 +4,20 @@ Probe: `python experiments/availability_probe.py --seconds 90 --out results/prob
 
 ## Scenario 1 - Failed container is replaced (reliability)
 1. `docker compose up -d --scale api=2 --scale worker=2`; start the probe.
-2. `docker kill cloudwaste-api-1` (or `docker compose kill api` for all). Show `docker compose ps` and `docker ps` (restart policy brings it back).
-3. Evidence: probe CSV (failed requests, which host answered), `docker compose logs api`, queue length during the event.
-4. Explain: restart policy, nginx `proxy_next_upstream`, health checks; what is lost if a *worker* dies mid-job (and what Stage 4 changes).
-5. Repeat for `postgres` (`docker compose restart postgres`) to show the single-point-of-failure the design addresses with Multi-AZ.
+2. **Process crash -> automatic restart (restart: always):** `docker exec cloudwaste-api-1 sh -c "kill -TERM 1"` (uvicorn handles
+   SIGTERM, exits; Docker restarts the container). Check `docker inspect -f "{{.RestartCount}} {{.State.StartedAt}}" cloudwaste-api-1`
+   (RestartCount 0 -> 1). Repeat with a worker (`docker exec cloudwaste-worker-1 sh -c "kill -TERM 1"`).
+   *Note:* `docker kill` / `docker stop` are treated as an intentional stop, so `restart: always` does **not** bring the
+   container back; `kill -9 1` inside a container is also ignored (kernel PID-1 namespace protection; slim images have no
+   `kill` binary - use `sh -c`). Use the SIGTERM trick for the crash-restart path.
+3. **Unexpected death -> failover / reconcile:** `docker kill cloudwaste-api-1` (it stays stopped - that is expected): the
+   probe must keep succeeding via the other replica (nginx `proxy_next_upstream` + DNS re-resolution). Bring the replica back
+   with `docker compose up -d --scale api=2` (Stage 6: the autoscaler reconciles actual < desired). For a worker:
+   `docker kill` mid-job -> after Stage 4 the job is requeued and completed elsewhere (`job_log`).
+4. Evidence: probe CSV (failed requests, which host answered), `docker compose logs api`, queue length during the event,
+   `docker inspect` RestartCount / StartedAt.
+5. Explain: restart policy, nginx `proxy_next_upstream`, health checks; what is lost if a *worker* dies mid-job (and what Stage 4 changes).
+6. Repeat for `postgres` (`docker compose restart postgres`) to show the single-point-of-failure the design addresses with Multi-AZ.
 
 ## Scenario 2 - Software update / service modification (REQUIRED type)
 1. Note the current version: `curl localhost:8080/health` (field `version`).
