@@ -18,7 +18,7 @@ def default_cfg() -> dict:
         over_avg=30.0, over_mem_peak=50.0, over_days=hist,
         sat_threshold=85.0, under_pct=2.0,
         s1_guard=85.0,
-        s2_headroom=1.20, s2_days=hist,
+        s2_headroom=float(os.getenv("S2_HEADROOM", "1.20")), s2_days=hist,   # rolling-update demo parameter
         s3_off_avg=5.0, s3_off_peak=10.0, s3_off_fraction=108 / 168,   # nights 20:00-08:00 + weekends (UTC)
     )
 

@@ -468,7 +468,7 @@ def main():
     Q.touch_heartbeat(rds, worker_id, HEARTBEAT_TTL)
     hb_stop = threading.Event()
     threading.Thread(target=heartbeat_loop, args=(rds, worker_id, hb_stop, HEARTBEAT_TTL), daemon=True).start()
-    log.info("worker started id=%s", worker_id)
+    log.info("worker started id=%s version=%s s2_headroom=%s", worker_id, os.getenv("APP_VERSION", "1.0"), os.getenv("S2_HEADROOM", "1.20"))
     last_reap = 0.0
     last_alert = 0.0
     try:
