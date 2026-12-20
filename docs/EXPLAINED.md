@@ -190,3 +190,36 @@ and dashboard, and cAdvisor. `experiments/export_prometheus.py` dumps the key se
 3. Q: What is a histogram quantile?
    A: Latencies are counted into buckets; `histogram_quantile(0.95, ...)` estimates the value below which 95 % of
    requests fell, i.e. the p95 latency.
+
+## Stage 6 - Automatic scaling
+
+**What was built.** `autoscaler/autoscaler.py` runs on the host every 10 s. It reads three signals - API CPU as % of
+its 0.5 vCPU limit (`docker stats`), waiting jobs per worker (Redis), dashboard memory % - and feeds them to a pure
+function `autoscaler/policy.py::decide()` together with the rules in `autoscaler/policy.yaml` (Table 11: api 2-6,
+out > 60 % for 2 min, in < 30 % for 15 min; worker 1-10, out > 5 jobs/worker, in after 10 min empty). If the answer is
+"scale", it runs `docker compose up -d --no-recreate --scale <svc>=N`. Every action goes to `results/scaling_events.csv`,
+followed by a `serving` row that says how long the new container took to answer. Experiment mode divides all policy
+times by 10 (stated in every log row). Extras: cool-down, kill-switch file `autoscaler/STOP`, 07:30 weekday pre-warm.
+
+**Why.** The design promises elasticity: capacity follows demand automatically, and upper bounds stop a cost runaway.
+
+**Data flow.** docker stats + Redis -> signals -> decide() (state: breach timers, last action) -> docker compose ->
+new container -> nginx (DNS re-resolve every 5 s) / Redis heartbeat -> serving.
+
+**Measured (Stage 6 runs).** Normal-speed ramp (60x time compression): workers 1 -> 4 at Peak, back to 1 after the
+queue stayed empty, API stayed at 2 (CPU <= 37 % of limit), 0 of 1,491 probe requests failed. Stress ramp (150x): API
+2 -> 3 -> 4 -> 3 -> 2 and workers 1 -> 10 (the upper bound); new workers registered 3.1-17.7 s after the decision
+(median 4.6 s), new API replicas answered through nginx 11.7 s and 12.4 s after the decision. The only failed probe
+(1 of 1,170) happened while the host CPU was saturated just before the API scale-out, none during scale-in.
+
+**Three viva questions.**
+1. Q: How do you stop the autoscaler from flapping up and down?
+   A: The scale-out and scale-in thresholds are far apart (hysteresis), a breach must last a minimum time, there is a
+   cool-down after every action, and the timers reset after each action. A unit test feeds an oscillating signal for
+   5,000 s and checks that nothing happens.
+2. Q: Your scale-out takes seconds - does that prove the design's 5-minute target?
+   A: Only for the container layer. Containers start in seconds because the image is already local. On AWS a new EC2
+   node takes minutes; that part of the design is not proven by this experiment.
+3. Q: Why can't the dashboard scale?
+   A: Locally one Streamlit container owns host port 8501, so a second replica cannot bind it. The policy is still
+   evaluated but bounded to one replica; on AWS the ALB would spread sessions across tasks.
