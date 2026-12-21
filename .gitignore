@@ -5,7 +5,6 @@ results/raw_*.json
 .venv/
 node_modules/
 *.log
-docs/stages/
 .commandcode/
 results/demo_credentials.txt
 evidence_*.zip
@@ -16,4 +15,5 @@ web/dist/
 web/node_modules/
 .impeccable/review/
 .impeccable/serve.log
-docs/report/node_modules/
+# Word lock files while a document is open
+~$*

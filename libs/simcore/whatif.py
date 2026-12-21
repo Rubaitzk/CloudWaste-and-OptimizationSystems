@@ -5,7 +5,7 @@ import math
 from datetime import timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .model import HOURS_PER_MONTH, demand, observe
+from .model import HOURS_PER_MONTH, observe
 
 
 def _zone(tz_name: str | None):

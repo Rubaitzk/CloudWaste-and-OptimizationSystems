@@ -1,5 +1,10 @@
 # Instructions for the coding agent (Cline / Claude Code / any agent)
 
+> **Layout note (2026-12-21):** the repository was reorganised and its documentation moved out. The stage text below keeps the
+> original names; map them like this: `docs/...` -> `C:\Users\rubai\Downloads\CloudWaste-docs\...` (set by `DOCS_DIR` in `.env`);
+> `tools/seed_db.py` -> `scripts/seed_db.py`; `autoscaler/` -> `host/autoscaler/`; `control/` -> `host/control/`;
+> `nginx/` and `monitoring/` -> `infra/nginx/` and `infra/monitoring/`. See `README.md` for the project layout.
+
 > **Master prompt:** `docs/AGENT_MASTER_PROMPT.md` is the authoritative, full instruction set (git workflow, stage gates, review packets). If it conflicts with this file, it wins.
 
 You are helping a student team finish **SE-315 Final Project Deliverable 3**: a *working, demonstrable* implementation of the

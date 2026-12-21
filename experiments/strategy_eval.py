@@ -1,7 +1,7 @@
 """Evaluate S1, S2, S3 and combined strategies on the Assignment 1 40-VM fleet across multiple seeds.
 
 Run:  python experiments/strategy_eval.py --seeds 1-10
-Writes results/strategy_eval.csv and docs/RESULTS_STRATEGIES.md (mean +/- sd, all real simulated numbers).
+Writes results/strategy_eval.csv and <DOCS_DIR>/RESULTS_STRATEGIES.md (mean +/- sd, all real simulated numbers).
 """
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ for p in (ROOT, ROOT / "services" / "worker"):
 
 import analysis as A  # noqa: E402
 from libs.simcore.model import demand  # noqa: E402
+from libs.paths import DOCS_DIR  # noqa: E402
 from libs.simcore.whatif import percentile, simulate_whatif  # noqa: E402
 
 CATALOG = {
@@ -100,7 +101,6 @@ def build_stats(fleet: list[dict], timestamps: list[datetime]):
 
 
 def rejections(stats, cat, cfg, strategy: str) -> int:
-    import pandas as pd
     if strategy in ("S1", "S1+S3"):
         ladder = list(cat.sort_values("size_rank").index)
         n = 0
@@ -208,7 +208,7 @@ def write_markdown(rows: list[dict], path: Path, cfg: dict, seed_spec: str):
         s: bool((g["risk_pct"] <= 2.0).all() and (g["saving_pct"] >= 20.0).all())
         for s, g in df.groupby("strategy")
     }
-    lines.append(f"Goal check per strategy (>=20% saving and <=2% risk on every seed): " +
+    lines.append("Goal check per strategy (>=20% saving and <=2% risk on every seed): " +
                  ", ".join(f"{k}={'PASS' if v else 'FAIL'}" for k, v in ok.items()))
     lines.append("No threshold retuning was applied unless noted in the Stage 2 STATUS entry." if not cfg.get("_tuned") else
                  "Threshold tuning log: " + str(cfg.get("_tuning_log")))
@@ -222,7 +222,7 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=14)
     ap.add_argument("--step-min", type=int, default=5)
     ap.add_argument("--out", default=str(ROOT / "results" / "strategy_eval.csv"))
-    ap.add_argument("--markdown", default=str(ROOT / "docs" / "RESULTS_STRATEGIES.md"))
+    ap.add_argument("--markdown", default=str(DOCS_DIR / "RESULTS_STRATEGIES.md"))
     ap.add_argument("--no-markdown", action="store_true")
     ap.add_argument("--holdout", action="store_true",
                     help="measure the what-if on the NEXT --days window (out-of-sample) instead of the planning window")

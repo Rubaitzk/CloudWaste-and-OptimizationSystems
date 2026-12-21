@@ -2,16 +2,19 @@
 
     python experiments/fill_table.py
 Uses rows labelled scen_<low|normal|peak>_auto_r<N> (median and range over repetitions) and scen_<..>_static_*.
-Writes docs/evidence/table_3_3.md and results/table_3_3.csv.
+Writes <DOCS_DIR>/evidence/table_3_3.md and results/table_3_3.csv.
 """
 from __future__ import annotations
 
 import csv
 import json
 import statistics
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from libs.paths import DOCS_DIR  # noqa: E402
 ORDER = ["low", "normal", "peak"]
 METRICS = [  # (column in summary.csv, label in the table, format)
     ("max_vms", "Monitored VMs (simulated)", "{:.0f}"),
@@ -85,7 +88,8 @@ def main() -> int:
     notes = sorted({f"{r['label']}: {r['note']}" for sc in ORDER for r in static[sc] if r.get("note")})
     if notes:
         lines += ["", "Static layouts:"] + [f"- {n}" for n in notes]
-    out = ROOT / "docs" / "evidence" / "table_3_3.md"
+    out = DOCS_DIR / "evidence" / "table_3_3.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     with open(ROOT / "results" / "table_3_3.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)

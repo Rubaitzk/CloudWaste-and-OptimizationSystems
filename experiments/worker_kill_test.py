@@ -57,7 +57,7 @@ def main() -> int:
     with psycopg.connect(DB) as c:
         tenants = [r[0] for r in c.execute("SELECT id FROM tenants WHERE name LIKE %s ORDER BY id", (a.tenant_prefix + "-%",))]
     if not tenants:
-        print(f"no tenants named {a.tenant_prefix}-*; seed first: python tools/seed_db.py --vms 400 --tenants 4 --prefix {a.tenant_prefix}")
+        print(f"no tenants named {a.tenant_prefix}-*; seed first: python scripts/seed_db.py --vms 400 --tenants 4 --prefix {a.tenant_prefix}")
         return 2
     scale_workers(a.workers)
     time.sleep(8)

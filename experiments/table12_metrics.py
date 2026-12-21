@@ -33,17 +33,16 @@ def nodes(api: float, worker: float, dash: float) -> float:
     return max(2.0, (api * MEM_GB["api"] + worker * MEM_GB["worker"] + dash * MEM_GB["dashboard"]) / 6.8)
 
 
-def evaluate(ts_rows: list[dict], job_avg_ms: float, tick_s: float) -> dict:
-    scale = 1.0                                              # wait is real time (see docstring); tick_s kept for the record
+def evaluate(ts_rows: list[dict], job_avg_ms: float) -> dict:
     job_s = max(job_avg_ms, 1.0) / 1000.0
     under = supplied = needed = 0.0
     for r in ts_rows:
         api, worker, dash = int(r["api"]), int(r["worker"]), int(r["dashboard"] or 1)
         q = int(r["queue_length"] or 0)
-        wait_design_s = q * job_s / max(worker, 1) * scale
+        wait_design_s = q * job_s / max(worker, 1)
         p95 = float(r["ingest_p95_ms"]) if r.get("ingest_p95_ms") not in ("", None) else 0.0
         under += p95 > P95_TARGET_MS or wait_design_s > WAIT_TARGET_S
-        need_worker = max(1, math.ceil(q * job_s * scale / WAIT_TARGET_S)) if q else 1
+        need_worker = max(1, math.ceil(q * job_s / WAIT_TARGET_S)) if q else 1
         api_cores = float(r.get("cpu_cores_api") or 0)
         need_api = max(2, math.ceil(api_cores / (0.5 * 0.6)))
         supplied += nodes(api, worker, dash)
@@ -64,7 +63,7 @@ def main() -> int:
             main_phase = max(d["phases"].split(","), key=lambda p: ["idle", "low", "normal", "peak"].index(p.split(":")[0])).split(":")[0]
             first = [r for r in rows if r["phase"] == main_phase]
             rows = first
-        m = evaluate(rows, float(d["job_avg_ms"]), float(d["tick_seconds"]))
+        m = evaluate(rows, float(d["job_avg_ms"]))
         if "over_provisioning_ratio_replica_rule" not in d:
             d["over_provisioning_ratio_replica_rule"] = d.get("over_provisioning_ratio")
             d["under_provisioned_time_pct_replica_rule"] = d.get("under_provisioned_time_pct")

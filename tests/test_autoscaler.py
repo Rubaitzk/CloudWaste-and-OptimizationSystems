@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from autoscaler.policy import SvcState, decide, load_policy, prewarm_due
+from host.autoscaler.policy import SvcState, decide, load_policy, prewarm_due
 
 API = dict(min=2, max=6, signal="cpu", scale_out_above=60, scale_out_for_s=120, scale_in_below=30,
            scale_in_for_s=900, step=1, cooldown_s=180)
@@ -12,7 +12,7 @@ WORKER = dict(min=1, max=10, signal="backlog", scale_out_above=5, scale_out_for_
 
 
 def test_policy_file_matches_design_values():
-    p = load_policy("autoscaler/policy.yaml")
+    p = load_policy("host/autoscaler/policy.yaml")
     assert (p["services"]["api"]["min"], p["services"]["api"]["max"]) == (2, 6)
     assert (p["services"]["worker"]["min"], p["services"]["worker"]["max"]) == (1, 10)
     assert p["services"]["api"]["scale_out_above"] == 60 and p["services"]["api"]["scale_in_below"] == 30

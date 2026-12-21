@@ -1,9 +1,10 @@
-"""Architecture and data-flow diagrams for the report -> docs/figures/diagram_*.png (matplotlib, reproducible).
+"""Architecture and data-flow diagrams for the report -> <DOCS_DIR>/figures/diagram_*.png (matplotlib, reproducible).
 
     python experiments/make_diagrams.py
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -13,7 +14,9 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "docs" / "figures"
+sys.path.insert(0, str(ROOT))
+from libs.paths import DOCS_DIR  # noqa: E402
+OUT = DOCS_DIR / "figures"
 INK, MUTED, RULE, SHEET, SHELL = "#14201c", "#5b6b65", "#b8c3be", "#ffffff", "#10302b"
 BLUE, TEAL, AMBER, GREEN = "#1f4e79", "#0f8b8d", "#b7791f", "#0e7a4f"
 

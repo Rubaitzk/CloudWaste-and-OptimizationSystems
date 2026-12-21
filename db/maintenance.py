@@ -6,7 +6,7 @@
 - drop_old_partitions: detach + drop raw day partitions older than the retention window, but only for days whose
   roll-up is recorded (never lose un-rolled-up raw data).
 
-Used by the worker (daily, serialised by a Redis lock) and by tools/seed_db.py / tests (explicit day ranges).
+Used by the worker (daily, serialised by a Redis lock) and by scripts/seed_db.py / tests (explicit day ranges).
 Works with any psycopg connection row factory (uses its own tuple_row cursors).
 """
 from __future__ import annotations

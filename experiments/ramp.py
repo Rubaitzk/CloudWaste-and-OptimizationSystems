@@ -4,7 +4,7 @@
 
 Each phase activates a number of tenants (collectors posting one batch per tick for their VMs) and simulated
 dashboard users (GET summary/findings every 3-6 s, sometimes POST a what-if). Run the autoscaler separately
-(`python autoscaler/autoscaler.py --experiment`) or keep a fixed layout for a static baseline.
+(`python host/autoscaler/autoscaler.py --experiment`) or keep a fixed layout for a static baseline.
 Every --sample-seconds it records: phase, replicas per service, api CPU % of limit, queue length, ingest latency
 p50/p95 of the window, requests, errors, estimated cost-rate. Outputs (all in results/):
     ramp_<ts>_timeseries.csv, ramp_<ts>_summary.json   (+ probe_ramp_<ts>.csv when --probe)

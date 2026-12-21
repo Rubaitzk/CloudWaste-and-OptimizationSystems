@@ -1,68 +1,84 @@
-# Cloud Resource Waste Detection & Optimization System (SE-315, Track A)
+# CloudWaste - Cloud Resource Waste Detection & Optimization System (SE-315, Track A)
 
-Hosted, multi-tenant service that ingests CPU/memory samples from a VM fleet, finds idle / over- / under-provisioned VMs,
-prices the waste, compares three right-sizing strategies (S1 threshold, S2 percentile, S3 schedule) and runs what-if
-simulations. Advisory only - it never changes a customer's VMs. This repo is the **implementation** of the Assignment 2
-design, run locally with Docker Compose and priced as if it ran on AWS.
+A hosted, multi-tenant service that reads CPU/memory from a customer's VMs, finds idle, oversized and too-small machines,
+prices the waste, and compares three ways to cut it (S1 threshold, S2 percentile, S3 schedule) with the performance risk
+shown next to every saving. It is advisory only - it never changes a customer's VMs. This repository is the working
+implementation of the Assignment 2 design, run locally with Docker Compose and priced as if it ran on AWS.
 
 ```
-collector/simulator --> nginx (LB) --> api (xN) --> postgres (RLS, partitions, roll-ups)
-                                          \--> redis queue (reliable) --> worker (xN) --> postgres --> dashboard (Streamlit)
-autoscaler (host) scales api/worker  |  Prometheus + Grafana (profile "monitoring")
+collector/simulator -> nginx -> api (x2-6) -> postgres
+                                 \-> redis queue -> worker (x1-10) -> postgres -> web app / dashboard
+host autoscaler scales api + worker  |  Prometheus + Grafana watch everything
 ```
 
-## Quick start (Windows PowerShell; on Linux/macOS use `cp` and `make`/`bash scripts/demo.sh`)
+## Project layout
+
+| Folder | What it is |
+|---|---|
+| `services/` | The programs that run **in Docker containers**: `api` (FastAPI), `worker` (analysis jobs), `dashboard` (original Streamlit UI), `simulator` (plays the customers' collectors) |
+| `web/` | The **React web app** (customer workspace, live architecture, load control room, project tour). Built into `web/dist`, which nginx serves |
+| `infra/` | **Config mounted into containers**: `nginx/` (load balancer + routing), `monitoring/` (Prometheus, Grafana dashboards, docker-stats exporter) |
+| `host/` | Programs that run **on your laptop, outside Docker**: `autoscaler/` (scales containers by policy), `control/` (service behind the web app's load control room) |
+| `libs/`, `db/`, `economics/` | **Shared code**: `libs` = queue, security, roles, demand model, analysis rules; `db` = migrations and maintenance; `economics` = cost model and billing |
+| `experiments/` | Load generators and measurements that produce the evidence (ramp, Low/Normal/Peak runs, ops scenarios, charts) |
+| `scripts/` | Helpers: demo tenant, bulk database loader (`seed_db.py`), end-to-end smoke test, screenshots, secret check |
+| `tests/` | Automated tests (44): analysis rules, queue, row-level security, tenant isolation, autoscaler policy, web API |
+| `results/` | **Data written by the experiments** (summary.csv, probe and scaling logs, per-run timeseries). The numbers in the report trace to these files |
+| root files | `docker-compose.yml`, `.env.example`, `tasks.py` / `Makefile` (task runners), `requirements-dev.txt`, `pytest.ini`, `AGENTS.md` + `PRODUCT.md` (instructions and product context that coding tools load automatically) |
+
+**Documentation is not in this repository.** It lives in `C:\Users\rubai\Downloads\CloudWaste-docs` (see its `README.md`):
+the final report, results write-ups, plans, status log and screenshots. Scripts that generate documents write there
+through `libs/paths.py` (set `DOCS_DIR` in `.env`).
+
+## Quick start (Windows PowerShell; Linux/macOS: use `cp` and `make`)
+
 ```powershell
-Copy-Item .env.example .env       # then change every change-me value (ADMIN_TOKEN, POSTGRES_PASSWORD, CW_APP_PASSWORD, ...)
+Copy-Item .env.example .env       # then replace every change-me value
 pip install -r requirements-dev.txt
-python tasks.py demo              # build + start + demo tenant; credentials -> results/demo_credentials.txt; opens :8501
-curl.exe -s localhost:8080/health # {"status":"ok","host":"...","version":"1.0"}
-python -m pytest -q tests         # unit + integration tests (integration tests need the stack running)
+python tasks.py demo              # builds the web app + images, starts everything, creates a demo company, opens the browser
+python -m pytest -q tests         # 44 tests; the integration ones need the stack running
 ```
-- **Web app** http://localhost:8080 (React, served by nginx): create a demo company on the welcome page, or sign in with
-  `demo-analyst` / `demo-viewer` / `demo-billing` (password in `results/demo_credentials.txt`). Customer workspace:
-  overview, VMs, live savings sandbox, what-if runs, price analytics, billing, settings. Under the hood: live
-  architecture, load control room (needs `python control/control.py` running and the operator token = `ADMIN_TOKEN`),
-  project tour. Dev mode: `cd web && npm ci && npm run dev` (http://localhost:5173).
-- Original Streamlit dashboard (Stage 3 evidence): http://localhost:8501. API docs: http://localhost:8080/docs.
-- **Port 8080 taken?** Set `API_PORT=8081` and `API_URL=http://localhost:8081` in `.env` (this laptop does).
-- `python tasks.py <target>`: `up`, `down`, `logs`, `demo`, `seed`, `seed-db`, `test`, `scale-low|normal|peak`,
-  `monitoring`, `autoscale`, `evidence`, `ps`, `hooks`, `check-secrets`, `disk`. `reset` deletes the DB volume.
 
-## What is where
-| Feature | Code | Evidence / docs |
+- **Web app:** http://localhost:8080 - create a demo company, or sign in as `demo-analyst` / `demo-viewer` / `demo-billing`
+  (password in `results/demo_credentials.txt`). Dev mode: `cd web && npm ci && npm run dev` (http://localhost:5173).
+- **Original Streamlit dashboard** (Stage 3 evidence): http://localhost:8501. **API docs:** http://localhost:8080/docs.
+- **Port clashes:** this laptop uses `API_PORT=8081`; another project holds 5432/6379, so `.env` sets
+  `POSTGRES_PORT=5433` and `REDIS_PORT=6380`.
+- **Load control room** needs the control service: `python host/control/control.py` (`python tasks.py demo` starts it), and
+  the operator token (`ADMIN_TOKEN` in `.env`).
+- `python tasks.py <target>`: `up`, `down`, `logs`, `demo`, `seed`, `seed-db`, `test`, `scale-low|normal|peak`,
+  `monitoring`, `autoscale`, `evidence`, `ps`, `hooks`, `check-secrets`, `disk`. `reset` deletes the database volume.
+
+## Where each feature lives
+
+| Feature | Code | Evidence |
 |---|---|---|
-| Ingestion API (FR1-3, FR10, FR11, keys, rate limit, RLS) | `services/api/main.py` | `tests/test_tenant_isolation.py` |
-| Reliable queue (BLMOVE, heartbeat, Lua reaper, dead-letter) | `libs/queue.py`, `services/worker/worker.py` | `results/worker_kill_*.json` |
-| Analysis rules + S1/S2/S3 | `services/worker/analysis.py` | `tests/test_analysis.py`, `tests/test_stage2.py` |
-| Deterministic demand model + re-simulated what-if | `libs/simcore/` | `docs/RESULTS_STRATEGIES.md` |
-| Data layer (partitions, hourly roll-ups, retention, bulk loader) | `db/`, `tools/seed_db.py` | `docs/evidence/storage_sizing.md` |
-| Web app (React) + web API | `web/`, `services/api/webapi.py`, `control/control.py` | `scripts/smoke_webapi.py`, `tests/test_webapi.py` |
-| Dashboard (login, roles, exports, PDF) | `services/dashboard/` | `results/dashboard_load.csv` |
-| Alerts (FR9), billing (Table 14) | `services/worker/notifier.py`, `economics/billing.py` | `tests/test_stage4.py` |
-| Monitoring | `monitoring/` (Prometheus, Grafana, docker-stats exporter) | `results/prometheus_ramp_*.csv` |
-| Autoscaler (Table 11) | `autoscaler/` (see its README) | `results/scaling_events.csv` |
-| Experiments, ops scenarios, charts | `experiments/` | `docs/EXPERIMENT_RESULTS.md`, `docs/figures/` |
-| Economics validation | `economics/validate.py`, `economics/cost_model.py` | `docs/ECONOMICS_VALIDATION.md` |
+| Ingestion API, auth, roles, rate limit, row-level security | `services/api/` | `tests/test_tenant_isolation.py`, `tests/test_stage4.py` |
+| Web app back end (sign-up, sandbox, prices, system status) | `services/api/webapi.py` | `scripts/smoke_webapi.py`, `tests/test_webapi.py` |
+| Reliable job queue (BLMOVE, heartbeats, dead-letter) | `libs/queue.py`, `services/worker/` | `results/worker_kill_*.json` |
+| Analysis rules and S1/S2/S3 | `libs/analysis.py` | `tests/test_analysis.py`, `tests/test_stage2.py` |
+| Deterministic demand model, re-simulated what-if | `libs/simcore/` | `results/strategy_eval.csv` |
+| Database (partitions, hourly roll-ups, retention) | `db/`, `scripts/seed_db.py` | `tests/test_data_layer.py` |
+| Alerts, billing (Table 14 plans) | `services/worker/notifier.py`, `economics/billing.py` | `tests/test_stage4.py` |
+| Autoscaling (Table 11 policies) | `host/autoscaler/` | `results/scaling_events.csv` |
+| Monitoring | `infra/monitoring/` | Grafana :3000, Prometheus :9090 |
+| Experiments and operational scenarios | `experiments/` | `results/summary.csv`, `results/ops_*.json` |
+| Economics validation | `economics/validate.py` | `results/economics_validation.csv` |
 
 ## Reproduce the evidence
+
 ```powershell
-python experiments/strategy_eval.py --seeds 1-10                 # Stage 2 tool result (~5 min)
-python monitoring/docker_stats_exporter.py --port 9101            # keep running in a second terminal
-python experiments/run_all.py --reps 3 --ramp                     # Stage 7 scenarios + ramp (~2 h, needs ~8 vCPU)
-python experiments/ops_scenarios.py                               # kill / rolling update / backup / Postgres restart
-python experiments/worker_kill_test.py --jobs 12 --workers 2      # needs: python tools/seed_db.py --vms 400 --tenants 4 --prefix kill
+python experiments/strategy_eval.py --seeds 1-10                  # tool results (about 5 min)
+python infra/monitoring/docker_stats_exporter.py --port 9101       # keep running in a second terminal
+python experiments/run_all.py --reps 3 --ramp                      # Low/Normal/Peak + elasticity ramp (about 2 h, needs ~8 vCPU)
+python experiments/ops_scenarios.py                                # kill / rolling update / backup / Postgres restart
+python scripts/seed_db.py --vms 400 --tenants 4 --prefix kill      # then: python experiments/worker_kill_test.py --jobs 12 --workers 2
 python experiments/elasticity_summary.py; python experiments/fill_table.py; python experiments/make_charts.py
 python economics/validate.py
-python tasks.py evidence                                          # evidence_<date>.zip
+python tasks.py evidence                                           # evidence_<date>.zip in the docs folder
 ```
 
-## Documentation
-`docs/STATUS.md` (stage log + final audit), `docs/EXPLAINED.md` (plain-English explanation + viva Q&A per stage),
-`docs/DESIGN_VS_IMPLEMENTATION.md`, `docs/EVIDENCE_INDEX.md`, `docs/EXPERIMENT_RESULTS.md`,
-`docs/ECONOMICS_VALIDATION.md`, `docs/RESULTS_STRATEGIES.md`, `docs/DEMO_SCRIPT.md`, `docs/REPORT_DRAFT.md`,
-`docs/SLIDES_OUTLINE.md`, `docs/OPS_RUNBOOK.md`, `docs/evidence/SCREENSHOT_CHECKLIST.md`.
-
 ## Before you commit
-`python tasks.py hooks` once per clone (pre-commit secret guard), `python tasks.py check-secrets` for a full scan.
+
+`python tasks.py hooks` once per clone (pre-commit secret guard); `python tasks.py check-secrets` for a full scan.
 `.env` is gitignored; only `.env.example` (placeholders) is committed.

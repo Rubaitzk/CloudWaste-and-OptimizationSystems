@@ -26,7 +26,7 @@ function TokenForm({ onDone }: { onDone: () => void }) {
     <Sheet title="Operator access">
       <form onSubmit={submit} style={{ display: "grid", gap: 12, maxWidth: 520 }}>
         <p className="lead">The control room starts real load and scales real containers on this laptop, so it needs the operator token
-          (<code>ADMIN_TOKEN</code> in the project's <code>.env</code>). It also needs the control service running: <code>python control/control.py</code>.</p>
+          (<code>ADMIN_TOKEN</code> in the project's <code>.env</code>). It also needs the control service running: <code>python host/control/control.py</code>.</p>
         <div className="field"><label htmlFor="tok">Operator token</label><input id="tok" type="password" className="input" value={tok} onChange={(e) => setTok(e.target.value)} required /></div>
         <Button type="submit" variant="primary">Open the control room</Button>
       </form>
@@ -71,7 +71,7 @@ function Room({ onBadToken }: { onBadToken: () => void }) {
   return (
     <>
       <Sheet title="Drive the system" aside={<span>runs on this laptop only · every action is real</span>}>
-        {st.error ? <ErrorNote error={st.error instanceof ApiError && st.error.status >= 500 ? "Control service not reachable - start it with: python control/control.py" : st.error} retry={() => st.refetch()} /> : !s ? <Skeleton h={90} /> : (
+        {st.error ? <ErrorNote error={st.error instanceof ApiError && st.error.status >= 500 ? "Control service not reachable - start it with: python host/control/control.py" : st.error} retry={() => st.refetch()} /> : !s ? <Skeleton h={90} /> : (
           <div style={{ display: "grid", gap: 14 }}>
             <div className="control-status">
               <span className={`pill ${s.load.running ? "on" : ""}`}>Load: {s.load.running ? s.load.level : "off"}</span>

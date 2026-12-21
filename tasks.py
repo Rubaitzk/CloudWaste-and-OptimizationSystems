@@ -118,10 +118,10 @@ def target_seed():
 
 
 def target_seed_db():
-    """Bulk-load synthetic history straight into Postgres (tools/seed_db.py); extra args pass through."""
+    """Bulk-load synthetic history straight into Postgres (scripts/seed_db.py); extra args pass through."""
     if not check_disk_space("bulk load"):
         return 1
-    return run([sys.executable, "tools/seed_db.py", *sys.argv[2:]])
+    return run([sys.executable, "scripts/seed_db.py", *sys.argv[2:]])
 
 
 def target_test():
@@ -177,7 +177,7 @@ def target_demo():
     rc = run(compose("up", "-d", "--build"))
     if rc.returncode != 0:
         return rc
-    subprocess.Popen([sys.executable, "control/control.py"], cwd=ROOT,
+    subprocess.Popen([sys.executable, "host/control/control.py"], cwd=ROOT,
                      stdout=open(ROOT / "results" / "logs" / "control.log", "a"), stderr=subprocess.STDOUT)
     rc = run([sys.executable, "scripts/demo_tenant.py", *[x for x in sys.argv[2:] if x != "--no-browser"]])
     port = os.environ.get("API_PORT") or _env_value("API_PORT") or "8080"
@@ -199,29 +199,33 @@ def _env_value(key):
 
 
 def target_monitoring():
-    """Start Prometheus/Grafana/cAdvisor; the host docker-stats exporter must run alongside (see monitoring/)."""
+    """Start Prometheus/Grafana/cAdvisor; the host docker-stats exporter must run alongside (see infra/monitoring/)."""
     rc = run(compose("--profile", "monitoring", "up", "-d"))
     print("Grafana http://localhost:3000  Prometheus http://localhost:9090\n"
-          "Per-container CPU/memory on Docker Desktop: python monitoring/docker_stats_exporter.py --port 9101")
+          "Per-container CPU/memory on Docker Desktop: python infra/monitoring/docker_stats_exporter.py --port 9101")
     return rc
 
 
 def target_autoscale():
     """Run the autoscaler in experiment mode (extra args pass through, e.g. --dry-run)."""
-    return run([sys.executable, "autoscaler/autoscaler.py", "--experiment", *sys.argv[2:]])
+    return run([sys.executable, "host/autoscaler/autoscaler.py", "--experiment", *sys.argv[2:]])
 
 
 def target_evidence():
-    """Zip results/, docs/ and figures into evidence_<date>.zip (raw_*.json and credentials excluded)."""
+    """Zip results/ and the documentation folder (DOCS_DIR) into DOCS_DIR/evidence_<date>.zip."""
     import zipfile
     from datetime import date
-    out = ROOT / f"evidence_{date.today().isoformat()}.zip"
+    from libs.paths import DOCS_DIR
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    out = DOCS_DIR / f"evidence_{date.today().isoformat()}.zip"
+    skip = {"node_modules", "_backup", "stages"}
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        for folder in ("results", "docs"):
-            for p in sorted((ROOT / folder).rglob("*")):
-                rel = p.relative_to(ROOT)
-                if p.is_file() and not p.name.startswith("raw_") and p.name != "demo_credentials.txt" and "stages" not in rel.parts:
-                    zf.write(p, rel.as_posix())
+        for base, prefix in ((ROOT / "results", "results"), (DOCS_DIR, "docs")):
+            for p in sorted(base.rglob("*")):
+                rel = p.relative_to(base)
+                if (p.is_file() and not p.name.startswith(("raw_", "evidence_")) and p.name != "demo_credentials.txt"
+                        and not skip & set(rel.parts)):
+                    zf.write(p, f"{prefix}/{rel.as_posix()}")
     print(f"wrote {out}")
     return 0
 

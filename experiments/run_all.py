@@ -67,7 +67,7 @@ def main() -> int:
             label = f"scen_{sc}_auto_r{r}"
             layout(2, 1)
             log = open(ROOT / "results" / "logs" / f"{label}_autoscaler.log", "w", encoding="utf-8")
-            scaler = subprocess.Popen([sys.executable, str(ROOT / "autoscaler" / "autoscaler.py"), "--experiment",
+            scaler = subprocess.Popen([sys.executable, str(ROOT / "host" / "autoscaler" / "autoscaler.py"), "--experiment",
                                        "--label", label], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
             print(f"autoscaled {sc} rep {r}", flush=True)
             try:
@@ -79,7 +79,7 @@ def main() -> int:
     if a.ramp:
         layout(2, 1)
         log = open(ROOT / "results" / "logs" / "ramp_autoscaler.log", "w", encoding="utf-8")
-        scaler = subprocess.Popen([sys.executable, str(ROOT / "autoscaler" / "autoscaler.py"), "--experiment", "--label", "ramp"],
+        scaler = subprocess.Popen([sys.executable, str(ROOT / "host" / "autoscaler" / "autoscaler.py"), "--experiment", "--label", "ramp"],
                                   cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
         try:
             cmd = [sys.executable, str(ROOT / "experiments" / "ramp.py"), "--phases", "low:90,normal:120,peak:180,normal:120,low:240",

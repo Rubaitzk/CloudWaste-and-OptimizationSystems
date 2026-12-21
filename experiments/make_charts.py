@@ -1,4 +1,4 @@
-"""Charts for the Deliverable 3 report (Stage 7) -> docs/figures/*.png. Reads only files in results/.
+"""Charts for the Deliverable 3 report (Stage 7) -> <DOCS_DIR>/figures/*.png. Reads only files in results/.
 
     python experiments/make_charts.py [--ramp results/ramp_<ts>_timeseries.csv]
 
@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -20,7 +21,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-FIG = ROOT / "docs" / "figures"
+sys.path.insert(0, str(ROOT))
+from libs.paths import DOCS_DIR  # noqa: E402
+FIG = DOCS_DIR / "figures"
 C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"]   # categorical slots 1..6, fixed order
 INK, MUTED, GRID, SURFACE = "#1f1f1e", "#6b6b68", "#e6e6e3", "#fcfcfb"
 PHASE_TINT = {"low": "#f1f6fd", "normal": "#e2edfb", "peak": "#cfe1f8"}   # one hue, light -> dark = load level

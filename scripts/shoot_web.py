@@ -1,6 +1,6 @@
 """Screenshot the web app with a headless browser (self-check and report figures).
 
-    python scripts/shoot_web.py --out docs/evidence/web --pages overview,vms,sandbox [--signup] [--dark]
+    python scripts/shoot_web.py --out <DOCS_DIR>/evidence/web --pages overview,vms,sandbox [--signup] [--dark]
 Signs up a fresh demo company through the real form (or reuses --user/--password), then captures each page at
 1440x900 (and 390x844 with --mobile). Uses installed Microsoft Edge when Playwright's Chromium is missing.
 """

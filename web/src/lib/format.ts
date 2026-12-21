@@ -3,7 +3,6 @@ const usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD"
 const int = new Intl.NumberFormat("en-US");
 
 export const money = (v: number | null | undefined, cents = false) => (v == null ? "-" : (cents ? usd2 : usd0).format(v));
-export const signedMoney = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${usd0.format(Math.abs(v))}`;
 export const pct = (v: number | null | undefined, digits = 1) => (v == null ? "-" : `${v.toFixed(digits)} %`);
 export const count = (v: number | null | undefined) => (v == null ? "-" : int.format(v));
 export const bytes = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(0)} MB`);

@@ -6,7 +6,7 @@ Inputs (all measured, all in results/): summary.csv (scenario runs: mean replica
 (customer saving %), seed_db_*.json (bytes per stored row), the live DB size (pg_database_size, if reachable).
 Prices: economics/cost_model.py PRICE (AWS us-east-1 list prices from Assignment 2 Appendix C - to be re-verified by
 the human against the current AWS pricing pages; this script has no web access).
-Outputs: results/economics_validation.csv, docs/ECONOMICS_VALIDATION.md, docs/figures/econ_*.png.
+Outputs: results/economics_validation.csv, <DOCS_DIR>/ECONOMICS_VALIDATION.md, <DOCS_DIR>/figures/econ_*.png.
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "economics"))
 sys.path.insert(0, str(ROOT))
+from libs.paths import DOCS_DIR  # noqa: E402
 import cost_model as cm  # noqa: E402
 from economics import billing  # noqa: E402
 
@@ -114,7 +115,7 @@ def main() -> int:
                      f"- Compute: mean measured replicas x container memory limits (api {MEM_LIMIT_GB['api']} GB, worker "
                      f"{MEM_LIMIT_GB['worker']} GB, dashboard {MEM_LIMIT_GB['dashboard']} GB) / {NODE_MEM_GB} GB usable per "
                      "m5.large node (Assignment 2 sec. 2.1 memory rule), minimum 2 nodes (2 AZs).",
-                     f"- Storage: measured {bpr:.1f} bytes per stored 5-minute sample (tools/seed_db.py runs) x "
+                     f"- Storage: measured {bpr:.1f} bytes per stored 5-minute sample (scripts/seed_db.py runs) x "
                      f"{SAMPLES_PER_VM_MONTH:,} samples per VM-month x scenario VMs." if bpr else "- Storage: not measured.",
                      "- DB instance, ALB, NAT, network transfer, monitoring allowance: design values (not measurable locally; "
                      "no real network egress, single DB container).",
@@ -196,7 +197,6 @@ def main() -> int:
         rev_vm_net = cm.DESIGN[1].revenue / cm.DESIGN[1].vms * 0.97      # Table 16 uses the Normal mix ($2.65/VM) for every layout
         be_design = math.ceil((p["design"]["total"] - fee) / rev_vm_net)
         be_meas = math.ceil((total - fee) / rev_vm_net)
-        pb_design = LAUNCH_COST / p["design"]["profit"]
         pb_meas = LAUNCH_COST / (d.revenue - total)
         target = "<= $0.50 (Normal)" if name == "normal" else "-"
         md.append(f"| {d.name} | {TABLE16_PER_VM[name]:.2f} | {per_vm:.2f} | {target} | {TABLE16_PER_1000_SAMPLES[name]:.3f} | {per_k:.3f} | "
@@ -315,10 +315,11 @@ def main() -> int:
         w.writeheader()
         w.writerows(rows_csv)
     charts(prov_summary, by)
-    md += ["## Figures", "", "- `docs/figures/econ_cost_stack.png` - cost stack per scenario, design vs measured",
-           "- `docs/figures/econ_customer_benefit.png` - customer net benefit vs saving % (40-VM fleet)", ""]
-    (ROOT / "docs" / "ECONOMICS_VALIDATION.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print(f"wrote {out_csv} and docs/ECONOMICS_VALIDATION.md")
+    md += ["## Figures", "", "- `figures/econ_cost_stack.png` - cost stack per scenario, design vs measured",
+           "- `figures/econ_customer_benefit.png` - customer net benefit vs saving % (40-VM fleet)", ""]
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    (DOCS_DIR / "ECONOMICS_VALIDATION.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    print(f"wrote {out_csv} and {DOCS_DIR / 'ECONOMICS_VALIDATION.md'}")
     return 0
 
 
@@ -328,7 +329,7 @@ def charts(prov: dict, by: dict) -> None:
     import matplotlib.pyplot as plt
     sys.path.insert(0, str(ROOT / "experiments"))
     import make_charts as mc  # noqa: F401  (applies the shared style)
-    fig_dir = ROOT / "docs" / "figures"
+    fig_dir = DOCS_DIR / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
     if prov:
         lines = ["compute", "storage", "network", "operations", "other"]

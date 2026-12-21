@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -131,7 +130,6 @@ def test_reliable_queue_fifo_reap_and_dead_letter():
 # --------------------------------------------------------------------------- RLS isolation
 
 def _app_url(dbname):
-    user = os.environ.get("POSTGRES_USER", "cloudwaste")
     pw = os.environ["CW_APP_PASSWORD"]
     port = os.environ.get("POSTGRES_PORT", "5432")
     return f"postgresql://cw_app:{pw}@127.0.0.1:{port}/{dbname}"

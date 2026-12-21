@@ -24,7 +24,7 @@ with open(a.out, "w", newline="") as f:
         t0 = time.time()
         try:
             r = requests.get(f"{API}/health", timeout=3); st = r.status_code; j = r.json() if st == 200 else {}
-        except Exception as e:
+        except Exception:
             st, j = "ERR", {}
         ok += st == 200; bad += st != 200
         w.writerow([time.strftime("%H:%M:%S"), st, round((time.time() - t0) * 1000), j.get("host", ""), j.get("version", "")]); f.flush()

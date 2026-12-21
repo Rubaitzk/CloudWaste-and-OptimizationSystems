@@ -12,7 +12,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import libs.simcore as simcore
-from libs.simcore.model import PROFILES, TYPES
 
 API = os.getenv("API_URL", "http://localhost:8080")
 ADMIN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")

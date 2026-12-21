@@ -75,9 +75,9 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
-    volumes: ["./nginx/nginx.conf:/etc/nginx/nginx.conf:ro", "./web/dist:/usr/share/nginx/html:ro"]   # web app build
+    volumes: ["./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro", "./web/dist:/usr/share/nginx/html:ro"]   # web app build
     ports: ["${API_PORT:-8080}:80"]
-    extra_hosts: ["host.docker.internal:host-gateway"]          # control service on the host (python control/control.py)
+    extra_hosts: ["host.docker.internal:host-gateway"]          # control service on the host (python host/control/control.py)
     depends_on: [api]
     restart: always
     stop_grace_period: 10s
@@ -124,7 +124,7 @@ services:
     image: prom/prometheus:v2.55.1
     profiles: ["monitoring"]
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -144,8 +144,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-grafana}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./infra/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     ports: ["3000:3000"]
     depends_on: [prometheus]
