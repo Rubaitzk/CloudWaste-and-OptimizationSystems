@@ -1,0 +1,19 @@
+{
+  "scenario": "docker compose restart postgres (single DB node)",
+  "seconds_restart_command": 1.7,
+  "seconds_until_api_db_path_ok": 3.4,
+  "note": "probe hits /health, which does not touch the DB; the DB path is checked with an authenticated request (401 = key lookup in Postgres succeeded)",
+  "probe_file": "probe_ops_postgres_restart_20261221T163935Z.csv",
+  "probe_requests": 205,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "68578ddd4b14",
+    "a72f29a0c4a4"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}

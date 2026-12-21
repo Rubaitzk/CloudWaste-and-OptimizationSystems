@@ -1,0 +1,36 @@
+{
+  "ramp": "ramp_20261221T164729Z_timeseries.csv",
+  "samples": 105,
+  "sample_interval_s": 7.2,
+  "scale_out_events": 1,
+  "scale_in_events": 1,
+  "scale_out_times": [
+    {
+      "service": "worker",
+      "breach_to_decision_s": 0.17,
+      "decision_to_serving_s": 3.45,
+      "breach_to_serving_s": 3.62
+    }
+  ],
+  "worker_breach_to_serving_s_median": 3.62,
+  "api_breach_to_serving_s_median": null,
+  "probe_requests": 1487,
+  "probe_failed_total": 0,
+  "probe_failed_during_scale_in": 0,
+  "under_provisioned_time_pct": 4.8,
+  "over_provisioning_ratio": 0.96,
+  "worker_cpu_util_pct_of_provisioned": {
+    "p10": 0.6,
+    "median": 13.4,
+    "p90": 58.2
+  },
+  "max_replicas": {
+    "api": 2,
+    "worker": 2,
+    "dashboard": 2
+  },
+  "compute_cost_autoscaled_usd": 0.0405,
+  "compute_cost_static_peak_layout_usd": 0.0405,
+  "saving_vs_static_peak_pct": -0.0,
+  "note": "costs: EC2 m5.large equivalents from the memory rule (min 2 nodes), only for the ramp's duration"
+}

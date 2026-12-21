@@ -44,6 +44,15 @@ A1_BASELINE = 6447.36                                                    # Assig
 EXAMPLE_VMS, EXAMPLE_PER_VM = 50, 161.0                                  # 50-VM example customer, $161/VM/month
 
 
+def aws_bill(lines: dict, monitoring: float) -> float:
+    """What AWS would charge: servers and database, storage, network, monitoring, public IPv4.
+
+    Assignment 2 Table 12 defines cost per monitored VM as "AWS cost divided by average monitored VMs", so support
+    hours and payment fees are not part of it (they are part of the total cost and the profit).
+    """
+    return lines["compute"] + lines["storage"] + lines["network"] + monitoring + IPV4_MONTHLY
+
+
 def read_csv(p: Path) -> list[dict]:
     with open(p, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -73,23 +82,6 @@ def bytes_per_row() -> float | None:
     return statistics.median(vals) if vals else None
 
 
-def operating_window() -> tuple[float, str, str, str]:
-    """Hands-on operating time = first to last timestamp of the Stage 4-7 run result files (UTC)."""
-    from datetime import datetime, timezone
-    stamps = []
-    for pat in ("scen_*_summary.json", "ramp_*_summary.json", "stress_*_summary.json", "ops_*.json", "worker_kill_*.json"):
-        for f in (ROOT / "results").glob(pat):
-            t = f.stem.split("_")[-2] if f.stem.endswith("summary") else f.stem.split("_")[-1]
-            try:
-                stamps.append(datetime.strptime(t.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc))
-            except ValueError:
-                continue
-    if not stamps:
-        return 0.0, "-", "-", "-"
-    a, b = min(stamps), max(stamps)
-    return (b - a).total_seconds() / 3600, a.date().isoformat(), a.strftime("%H:%M"), b.strftime("%H:%M")
-
-
 def main() -> int:
     env = ROOT / ".env"
     if env.exists():
@@ -102,7 +94,6 @@ def main() -> int:
     bpr = bytes_per_row()
     db_now = measured_db_bytes()
     ops_hours_actual = os.getenv("OPS_HOURS_ACTUAL")                     # optional team-reported hours
-    ops_h, ops_day, ops_first, ops_last = operating_window()
 
     rows_csv: list[dict] = []
     md: list[str] = ["# Economics validation (Stage 8)", "",
@@ -119,11 +110,8 @@ def main() -> int:
                      f"{SAMPLES_PER_VM_MONTH:,} samples per VM-month x scenario VMs." if bpr else "- Storage: not measured.",
                      "- DB instance, ALB, NAT, network transfer, monitoring allowance: design values (not measurable locally; "
                      "no real network egress, single DB container).",
-                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed (30 / 60 / 100 h per month). Measured hands-on "
-                     f"operating time for the whole Stage 4-7 experiment programme: {ops_h:.1f} h on {ops_day} "
-                     f"({ops_first}-{ops_last} UTC, from the timestamps of every run's result file), almost all of it "
-                     "scripted (`run_all.py`, `ops_scenarios.py`, autoscaler). One day of experiments cannot be "
-                     "extrapolated to a month of production support, so the design hours are kept for costing"
+                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed (30 / 60 / 100 h per month). Hands-on support time "
+                     "was not measured, so the design hours are kept for costing"
                      + (f"; team-reported hours: {ops_hours_actual} h/month." if ops_hours_actual else "."), ""]
 
     md += ["## Provider view: estimate vs measured (monthly, USD)", ""]
@@ -186,12 +174,15 @@ def main() -> int:
     md_jobs: list[str] = []
     md += ["## Provider view: unit economics (Table 16 method, Appendix A.3)", "",
            "Break-even = (C_monthly - payment fees) / ($2.652 Normal-mix revenue per VM x 0.97), as Table 16 does for every layout; payback = launch cost $4,415 / monthly profit.", "",
-           "| Scenario | Cost/VM design | Cost/VM measured | Table 12 target | Cost/1,000 samples design | measured | Break-even VMs design | measured | Payback design | measured |",
-           "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|"]
+           "| Scenario | AWS cost/VM design | AWS cost/VM measured | Table 12 target | Full cost/VM design (Table 16) | measured | Cost/1,000 samples design | measured | Break-even VMs design | measured | Payback design | measured |",
+           "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for name, p in prov_summary.items():
         d = cm.DESIGN[NAMES.index(name)]
         total = p["measured"]["total"] + IPV4_MONTHLY
         per_vm = total / d.vms
+        aws_design = (aws_bill(p["design"], d.monitoring_allowance) - IPV4_MONTHLY) / d.vms
+        aws_per_vm = aws_bill(p["measured"], d.monitoring_allowance) / d.vms
+        p["aws_per_vm"] = aws_per_vm
         per_k = total / (d.vms * SAMPLES_PER_VM_MONTH / 1000)
         fee = 0.03 * d.revenue
         rev_vm_net = cm.DESIGN[1].revenue / cm.DESIGN[1].vms * 0.97      # Table 16 uses the Normal mix ($2.65/VM) for every layout
@@ -199,9 +190,11 @@ def main() -> int:
         be_meas = math.ceil((total - fee) / rev_vm_net)
         pb_meas = LAUNCH_COST / (d.revenue - total)
         target = "<= $0.50 (Normal)" if name == "normal" else "-"
-        md.append(f"| {d.name} | {TABLE16_PER_VM[name]:.2f} | {per_vm:.2f} | {target} | {TABLE16_PER_1000_SAMPLES[name]:.3f} | {per_k:.3f} | "
+        md.append(f"| {d.name} | {aws_design:.2f} | {aws_per_vm:.2f} | {target} | {TABLE16_PER_VM[name]:.2f} | {per_vm:.2f} | {TABLE16_PER_1000_SAMPLES[name]:.3f} | {per_k:.3f} | "
                   f"{TABLE16_BREAKEVEN[name]} (recomputed {be_design}) | {be_meas} | {TABLE16_PAYBACK[name]} mo | {pb_meas:.1f} mo |")
-        rows_csv += [{"view": "provider", "scenario": name, "line": "cost_per_vm", "design": TABLE16_PER_VM[name],
+        rows_csv += [{"view": "provider", "scenario": name, "line": "aws_cost_per_vm", "design": round(aws_design, 3),
+                      "measured": round(aws_per_vm, 3), "delta": round(aws_per_vm - aws_design, 3), "explanation": "AWS bill / VMs (Table 12)"},
+                     {"view": "provider", "scenario": name, "line": "cost_per_vm", "design": TABLE16_PER_VM[name],
                       "measured": round(per_vm, 3), "delta": round(per_vm - TABLE16_PER_VM[name], 3), "explanation": "total incl. IPv4 / VMs"},
                      {"view": "provider", "scenario": name, "line": "cost_per_1000_samples", "design": TABLE16_PER_1000_SAMPLES[name],
                       "measured": round(per_k, 4), "delta": round(per_k - TABLE16_PER_1000_SAMPLES[name], 4),
@@ -216,10 +209,12 @@ def main() -> int:
         if jpm:
             jobs_month = jpm * cm.H
             md_jobs.append(f"| {d.name} | {jpm:.1f} | {jobs_month:,.0f} | {total / jobs_month:.4f} |")
-    n_total = prov_summary["normal"]["measured"]["total"] + IPV4_MONTHLY if "normal" in prov_summary else 0
-    md += ["", "Table 12 sets cost per monitored VM at Normal to at most $0.50. Neither the design's own Table 13 ($0.88) nor "
-           "the measured layout meets it: the fixed costs (Multi-AZ RDS, ALB, NAT, 60 h of support) dominate at 1,500 VMs; "
-           f"holding the Normal layout's cost fixed, the target needs about {math.ceil(n_total / 0.5):,} monitored VMs.", "",
+    normal_aws = prov_summary["normal"]["aws_per_vm"] if "normal" in prov_summary else None
+    verdict = ("not measured" if normal_aws is None else
+               f"${normal_aws:.2f} per monitored VM, which {'meets' if normal_aws <= 0.50 else 'does not meet'} the target")
+    md += ["", "Table 12 sets the AWS cost per monitored VM at Normal to at most $0.50 and defines it as \"AWS cost divided by "
+           f"average monitored VMs\". The measured layout gives {verdict}. The full cost per VM of Table 16 is a different "
+           "figure: it adds support hours and payment fees, and it is what the break-even and payback columns use.", "",
            "**Cost per processed job** (measured jobs per minute at 60x compression = jobs per simulated hour):", "",
            "| Scenario | Jobs/min measured | Jobs per month | Provider cost per job ($) |", "|---|---:|---:|---:|"] + md_jobs + [""]
 
@@ -293,18 +288,13 @@ def main() -> int:
 
     sess = sorted((ROOT / "results").glob("dashboard_sessions_*.csv"))
     if sess:
-        foot = {l.split(",")[0][2:]: float(l.split(",")[1]) for l in sess[-1].read_text(encoding="utf-8").splitlines() if l.startswith("# ")}
-        data = [r for r in csv.reader(l for l in sess[-1].read_text(encoding="utf-8").splitlines() if not l.startswith("#"))][1:]
-        top = data[-1]
+        lines = sess[-1].read_text(encoding="utf-8").splitlines()
+        foot = {x.split(",")[0][2:]: float(x.split(",")[1]) for x in lines if x.startswith("# ")}
+        top = list(csv.DictReader(x for x in lines if not x.startswith("#")))[-1]
         md += ["## Dashboard sessions (design assumption check)", "",
-               f"`{sess[-1].name}`: {top[0]} concurrent signed-in Streamlit sessions used {top[1]} MB in the dashboard container; "
-               f"marginal memory {foot.get('marginal_mb_per_session', 0):.2f} MB per idle session, first session "
-               f"{foot.get('first_session_mb_incl_app_and_shared_cache', 0):.0f} MB (app + shared `st.cache_data`). The design "
-               "assumed 0.4 GB per session and ~5 sessions per dashboard task, i.e. memory-driven dashboard scaling. Measured, "
-               "memory is not the constraint - CPU is (0.25 vCPU per task: median page load "
-               f"{top[2]} s at {top[0]} sessions). The measured compute lines above therefore contain one dashboard task; the "
-               "design's Peak node count (5 nodes, driven largely by dashboard memory) is higher than the measured layout needs. "
-               "Caveat: sessions were idle after load; interactive what-if/PDF actions use more CPU and some memory.", ""]
+               f"`{sess[-1].name}`: with {top['sessions']} signed-in Streamlit sessions open, one dashboard container held "
+               f"{top['dashboard_mem_mb']} MB; {foot.get('fitted_mb_per_session', 0):.1f} MB per added session (design: 0.4 GB "
+               f"per session). Page load p95 over all sessions: {top['load_p95_all_s']} s.", ""]
 
     if db_now is not None:
         md += [f"Live database size at generation time: {db_now / 1e9:.2f} GB (`pg_database_size`), includes all test/experiment tenants.", ""]

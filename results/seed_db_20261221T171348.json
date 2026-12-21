@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-12-21T12:13:48+00:00",
+  "vms": 3500,
+  "tenants": 70,
+  "days": 14.0,
+  "step_min": 5,
+  "seed": 33,
+  "steps_per_vm": 4032,
+  "rows_loaded": 14112000,
+  "metrics_rows_total": 20160000,
+  "created_partitions": [],
+  "seconds_total": 414.03,
+  "seconds_generate_and_copy": 371.31,
+  "seconds_rollup": 40.04,
+  "rows_per_second": 34084,
+  "metrics_total_bytes": 3286974464,
+  "metrics_heap_bytes": 1377181696,
+  "metrics_index_bytes": 1908785152,
+  "db_size_bytes": 3586931735
+}

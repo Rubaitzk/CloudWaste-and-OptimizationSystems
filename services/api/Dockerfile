@@ -4,7 +4,7 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY services/api/requirements.txt ./requirements.txt
 ENV PIP_DEFAULT_TIMEOUT=300
-RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=300 -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=300 --upgrade pip==26.3.1 && pip install --default-timeout=300 -r requirements.txt && pip uninstall -y setuptools wheel pip
 COPY services/api/ ./
 COPY db/ ./db/
 COPY libs/ ./libs/

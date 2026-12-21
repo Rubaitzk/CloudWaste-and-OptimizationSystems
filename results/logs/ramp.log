@@ -1,64 +1,64 @@
 creating 100 tenants x 50 VMs, back-fill 6 h ...
 [     0s] phase low: 350 VMs, 8 users
 [    92s] phase normal: 1500 VMs, 32 users
-[   213s] phase peak: 5000 VMs, 120 users
+[   214s] phase peak: 5000 VMs, 120 users
 [   397s] phase normal: 1500 VMs, 32 users
-[   518s] phase low: 350 VMs, 8 users
-ok=1480 failed=0 availability=100.00%
+[   519s] phase low: 350 VMs, 8 users
+ok=1487 failed=0 availability=100.00%
 {
   "label": "ramp",
-  "generated_at": "20261220T191301Z",
+  "generated_at": "20261221T164729Z",
   "phases": "low:90,normal:120,peak:180,normal:120,low:240",
   "tick_seconds": 5.0,
   "time_compression": "1 collector tick (5 min) = 5.0 s (60x)",
   "vms_per_tenant": 50,
   "tenants": 100,
   "vm_scale": 1.0,
-  "duration_s": 780.6,
+  "duration_s": 780.4,
   "max_vms": 5000,
   "max_users": 120,
-  "requests": 12731,
+  "requests": 12720,
   "errors": 0,
-  "samples": 279150,
-  "whatif_posts": 1371,
-  "ingest_requests": 5583,
-  "ingest_p50_ms": 63.9,
-  "ingest_p95_ms": 165.1,
-  "ingest_p99_ms": 447.7,
-  "dashboard_api_p95_ms": 88.4,
-  "throughput_samples_per_s": 357.6,
-  "throughput_req_per_s": 16.31,
-  "jobs": 1884,
-  "job_avg_ms": 805.0,
-  "job_p95_ms": 1928.3,
+  "samples": 278450,
+  "whatif_posts": 1381,
+  "ingest_requests": 5569,
+  "ingest_p50_ms": 60.1,
+  "ingest_p95_ms": 73.3,
+  "ingest_p99_ms": 95.8,
+  "dashboard_api_p95_ms": 18.0,
+  "throughput_samples_per_s": 356.8,
+  "throughput_req_per_s": 16.3,
+  "jobs": 1885,
+  "job_avg_ms": 80.0,
+  "job_p95_ms": 137.0,
   "jobs_failed": 0,
-  "jobs_per_min": 144.82,
+  "jobs_per_min": 144.93,
   "measure": "all",
-  "cpu_cores_mean": 1.392,
-  "cpu_cores_peak": 6.631,
-  "api_cpu_pct_of_limit_mean": 14.4,
-  "api_cpu_pct_of_limit_peak": 81.2,
-  "mem_mb_mean": 1921,
-  "mem_mb_peak": 2238,
+  "cpu_cores_mean": 0.437,
+  "cpu_cores_peak": 2.385,
+  "api_cpu_pct_of_limit_mean": 11.7,
+  "api_cpu_pct_of_limit_peak": 49.7,
+  "mem_mb_mean": 1389,
+  "mem_mb_peak": 1516,
   "max_replicas": {
     "api": 2,
-    "worker": 10,
-    "dashboard": 1
+    "worker": 2,
+    "dashboard": 2
   },
   "mean_replicas": {
     "api": 2,
-    "worker": 5.83,
-    "dashboard": 1
+    "worker": 1.1,
+    "dashboard": 2
   },
-  "max_queue_length": 172,
+  "max_queue_length": 53,
   "queue_drain_s": 0.0,
-  "over_provisioning_ratio": 1.17,
-  "under_provisioned_time_pct": 23.6,
-  "est_nodes_mean": 2.16,
-  "est_aws_cost_usd_month": 2472.24,
-  "est_cost_per_vm": 0.494,
-  "cost_usd_run_estimate": 0.0407,
+  "over_provisioning_ratio": 0.96,
+  "under_provisioned_time_pct": 4.8,
+  "est_nodes_mean": 2.0,
+  "est_aws_cost_usd_month": 2460.77,
+  "est_cost_per_vm": 0.492,
+  "cost_usd_run_estimate": 0.028,
   "note": "elasticity ramp, autoscaled x10",
-  "timeseries": "ramp_20261220T191301Z_timeseries.csv"
+  "timeseries": "ramp_20261221T164729Z_timeseries.csv"
 }
-wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ramp_20261220T191301Z_timeseries.csv and ramp_20261220T191301Z_summary.json
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\ramp_20261221T164729Z_timeseries.csv and ramp_20261221T164729Z_summary.json

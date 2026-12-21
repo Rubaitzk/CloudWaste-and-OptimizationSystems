@@ -1,42 +1,45 @@
 view,scenario,line,design,measured,delta,explanation
-provider,low,compute,192.72,192.72,0.0,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 1} -> 2.00 nodes (design 2.0); DB instance unchanged"
-provider,low,storage,4.35,4.35,0.0,measured 0.49 GB/month of samples at 162 B/row vs design 20 GB allocated
+provider,low,compute,192.72,192.72,0.0,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 2} -> 2.00 nodes (design 2.0); DB instance unchanged"
+provider,low,storage,4.35,4.35,0.0,measured 0.49 GB/month of samples at 163 B/row vs design 20 GB allocated
 provider,low,network,55.57,55.57,0.0,design value (no real egress measured locally)
 provider,low,operations,300,300,0,design 30 h x $10
 provider,low,other,57.78,57.78,0.0,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
 provider,low,total,610.41,610.41,0.0,sum
 provider,low,profit,394.59,394.59,0.0,"design revenue $1,005 minus total"
 provider,low,margin_pct,39.3,39.3,0.0,profit / revenue
-provider,normal,compute,435.08,400.04,-35.04,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 1} -> 2.00 nodes (design 2.5); DB instance unchanged"
-provider,normal,storage,6.83,6.83,0.0,measured 2.10 GB/month of samples at 162 B/row vs design 20 GB allocated
+provider,normal,compute,435.08,400.04,-35.04,"measured median mean replicas {'api': 2, 'worker': 1, 'dashboard': 2} -> 2.00 nodes (design 2.5); DB instance unchanged"
+provider,normal,storage,6.83,6.83,0.0,measured 2.11 GB/month of samples at 163 B/row vs design 20 GB allocated
 provider,normal,network,98.31,98.31,0.0,design value (no real egress measured locally)
 provider,normal,operations,600,600,0,design 60 h x $10
 provider,normal,other,179.35,177.6,-1.75,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
 provider,normal,total,1319.57,1282.77,-36.79,sum
 provider,normal,profit,2658.43,2695.23,36.79,"design revenue $3,978 minus total"
 provider,normal,margin_pct,66.8,67.8,0.9,profit / revenue
-provider,peak,compute,1000.1,789.86,-210.24,"measured median mean replicas {'api': 2, 'worker': 4.8, 'dashboard': 1} -> 2.00 nodes (design 5.0); DB instance unchanged"
-provider,peak,storage,19.82,19.82,0.0,measured 7.02 GB/month of samples at 162 B/row vs design 50 GB allocated
+provider,peak,compute,1000.1,793.98,-206.12,"measured median mean replicas {'api': 2, 'worker': 4.5, 'dashboard': 2} -> 2.06 nodes (design 5.0); DB instance unchanged"
+provider,peak,storage,19.82,19.82,0.0,measured 7.04 GB/month of samples at 163 B/row vs design 50 GB allocated
 provider,peak,network,148.67,148.67,0.0,design value (no real egress measured locally)
 provider,peak,operations,1000,1000,0,design 100 h x $10
-provider,peak,other,512.93,502.42,-10.51,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
-provider,peak,total,2681.52,2460.77,-220.75,sum
-provider,peak,profit,10168.48,10389.23,220.75,"design revenue $12,850 minus total"
-provider,peak,margin_pct,79.1,80.9,1.7,profit / revenue
+provider,peak,other,512.93,502.62,-10.31,3 % of revenue + 5 % of infra + monitoring allowance (follows the other lines)
+provider,peak,total,2681.52,2465.1,-216.42,sum
+provider,peak,profit,10168.48,10384.9,216.42,"design revenue $12,850 minus total"
+provider,peak,margin_pct,79.1,80.8,1.7,profit / revenue
 provider,low,revenue,1005,1005.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
 provider,normal,revenue,3978,3978.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
 provider,peak,revenue,12850,12850.0,0.0,Table 15 plan mix priced with billing.py (Table 14)
+provider,low,aws_cost_per_vm,0.765,0.806,0.042,AWS bill / VMs (Table 12)
 provider,low,cost_per_vm,1.75,1.786,0.036,total incl. IPv4 / VMs
 provider,low,cost_per_1000_samples,0.202,0.2067,0.0047,"total / (VMs x 8,640 samples / 1,000)"
 provider,low,break_even_vms,226,232,6,Appendix A.3 method
 provider,low,payback_months,11.2,11.62,0.42,"$4,415 / monthly profit"
+provider,normal,aws_cost_per_vm,0.382,0.369,-0.014,AWS bill / VMs (Table 12)
 provider,normal,cost_per_vm,0.88,0.865,-0.015,total incl. IPv4 / VMs
 provider,normal,cost_per_1000_samples,0.102,0.1001,-0.0019,"total / (VMs x 8,640 samples / 1,000)"
 provider,normal,break_even_vms,467,458,-9,Appendix A.3 method
 provider,normal,payback_months,1.7,1.65,-0.05,"$4,415 / monthly profit"
-provider,peak,cost_per_vm,0.54,0.495,-0.045,total incl. IPv4 / VMs
-provider,peak,cost_per_1000_samples,0.062,0.0573,-0.0047,"total / (VMs x 8,640 samples / 1,000)"
-provider,peak,break_even_vms,894,813,-81,Appendix A.3 method
+provider,peak,aws_cost_per_vm,0.248,0.209,-0.038,AWS bill / VMs (Table 12)
+provider,peak,cost_per_vm,0.54,0.496,-0.044,total incl. IPv4 / VMs
+provider,peak,cost_per_1000_samples,0.062,0.0574,-0.0046,"total / (VMs x 8,640 samples / 1,000)"
+provider,peak,break_even_vms,894,815,-79,Appendix A.3 method
 provider,peak,payback_months,0.4,0.43,0.03,"$4,415 / monthly profit"
 sensitivity,normal,measured base,,1282.77,2695.23,total cost; delta column = profit
 sensitivity,normal,VMs +20 %,,1306.64,3466.96,total cost; delta column = profit

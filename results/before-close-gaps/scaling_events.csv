@@ -1,0 +1,132 @@
+timestamp,event,service,signal,value,old,new,reason,breach_started,seconds_breach_to_decision,seconds_to_serving,mode
+2026-12-20T17:33:49+00:00,start,,,,,,policy=policy.yaml,,,,experiment x10
+2026-12-20T17:37:49+00:00,scale_out,worker,backlog_per_worker,39.0,1,2,backlog_per_worker=39.00 > 5 for >= 0s,2026-12-20T17:37:51+00:00,0.0,,experiment x10
+2026-12-20T17:37:54+00:00,serving,worker,,,,,new replica 387b8ac6c16e heartbeat registered,2026-12-20T17:37:51+00:00,0.08,3.09,experiment x10
+2026-12-20T17:38:09+00:00,scale_out,worker,backlog_per_worker,13.5,2,3,backlog_per_worker=13.50 > 5 for >= 0s,2026-12-20T17:38:01+00:00,10.01,,experiment x10
+2026-12-20T17:38:15+00:00,serving,worker,,,,,new replica 87d667c4e4dc heartbeat registered,2026-12-20T17:38:01+00:00,10.08,3.49,experiment x10
+2026-12-20T17:38:29+00:00,scale_out,worker,backlog_per_worker,7.67,3,4,backlog_per_worker=7.67 > 5 for >= 0s,2026-12-20T17:38:21+00:00,10.36,,experiment x10
+2026-12-20T17:38:36+00:00,serving,worker,,,,,new replica a3bce3399f59 heartbeat registered,2026-12-20T17:38:21+00:00,10.46,3.93,experiment x10
+2026-12-20T17:41:59+00:00,scale_in,worker,backlog_per_worker,0.0,4,3,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:40:51+00:00,70.02,,experiment x10
+2026-12-20T17:43:09+00:00,scale_in,worker,backlog_per_worker,0.0,3,2,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:42:11+00:00,60.93,,experiment x10
+2026-12-20T17:44:19+00:00,scale_in,worker,backlog_per_worker,0.0,2,1,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:43:21+00:00,60.88,,experiment x10
+2026-12-20T17:47:30+00:00,start,,,,,,policy=policy.yaml,,,,experiment x10
+2026-12-20T17:48:50+00:00,stop,,,,,,,,,,experiment x10
+2026-12-20T17:49:03+00:00,scale_out,worker,backlog_per_worker,41.0,1,2,backlog_per_worker=41.00 > 5 for >= 0s,2026-12-20T17:49:03+00:00,0.0,,experiment x10
+2026-12-20T17:49:07+00:00,serving,worker,,,,,new replica 26016ce7cb1e heartbeat registered,2026-12-20T17:49:03+00:00,0.07,3.25,experiment x10
+2026-12-20T17:49:22+00:00,scale_out,worker,backlog_per_worker,33.0,2,3,backlog_per_worker=33.00 > 5 for >= 0s,2026-12-20T17:49:12+00:00,10.14,,experiment x10
+2026-12-20T17:49:27+00:00,serving,worker,,,,,new replica 9ea9931f8237 heartbeat registered,2026-12-20T17:49:12+00:00,10.25,4.46,experiment x10
+2026-12-20T17:49:43+00:00,scale_out,worker,backlog_per_worker,33.0,3,4,backlog_per_worker=33.00 > 5 for >= 0s,2026-12-20T17:49:33+00:00,9.33,,experiment x10
+2026-12-20T17:49:47+00:00,serving,worker,,,,,new replica b1991e0f748e heartbeat registered,2026-12-20T17:49:33+00:00,9.42,3.88,experiment x10
+2026-12-20T17:50:03+00:00,scale_out,worker,backlog_per_worker,47.25,4,5,backlog_per_worker=47.25 > 5 for >= 0s,2026-12-20T17:49:53+00:00,9.97,,experiment x10
+2026-12-20T17:50:08+00:00,serving,worker,,,,,new replica 0f00ba65a6f8 heartbeat registered,2026-12-20T17:49:53+00:00,10.07,4.71,experiment x10
+2026-12-20T17:50:22+00:00,scale_out,worker,backlog_per_worker,25.0,5,6,backlog_per_worker=25.00 > 5 for >= 0s,2026-12-20T17:50:13+00:00,9.47,,experiment x10
+2026-12-20T17:50:30+00:00,serving,worker,,,,,new replica 45dd42146e13 heartbeat registered,2026-12-20T17:50:13+00:00,9.58,7.12,experiment x10
+2026-12-20T17:50:43+00:00,scale_out,worker,backlog_per_worker,23.67,6,7,backlog_per_worker=23.67 > 5 for >= 0s,2026-12-20T17:50:33+00:00,9.67,,experiment x10
+2026-12-20T17:50:49+00:00,serving,worker,,,,,new replica 773e2538174c heartbeat registered,2026-12-20T17:50:33+00:00,9.8,5.83,experiment x10
+2026-12-20T17:51:04+00:00,scale_out,worker,backlog_per_worker,33.14,7,8,backlog_per_worker=33.14 > 5 for >= 0s,2026-12-20T17:50:53+00:00,10.81,,experiment x10
+2026-12-20T17:51:10+00:00,serving,worker,,,,,new replica 2a8cb586e00d heartbeat registered,2026-12-20T17:50:53+00:00,11.04,6.15,experiment x10
+2026-12-20T17:51:23+00:00,scale_out,worker,backlog_per_worker,25.0,8,9,backlog_per_worker=25.00 > 5 for >= 0s,2026-12-20T17:51:14+00:00,9.76,,experiment x10
+2026-12-20T17:51:31+00:00,serving,worker,,,,,new replica 898a392fb34b heartbeat registered,2026-12-20T17:51:14+00:00,9.92,7.27,experiment x10
+2026-12-20T17:51:44+00:00,scale_out,worker,backlog_per_worker,18.56,9,10,backlog_per_worker=18.56 > 5 for >= 0s,2026-12-20T17:51:34+00:00,10.33,,experiment x10
+2026-12-20T17:51:59+00:00,scale_out,api,cpu_pct_of_limit,109.04,2,3,cpu_pct_of_limit=109.04 > 60 for >= 12s,2026-12-20T17:51:34+00:00,25.38,,experiment x10
+2026-12-20T17:52:03+00:00,serving,worker,,,,,new replica b34890934450 heartbeat registered,2026-12-20T17:51:34+00:00,11.1,17.68,experiment x10
+2026-12-20T17:52:11+00:00,serving,api,,,,,new replica 7fcbb16c1115 answered /health via nginx,2026-12-20T17:51:34+00:00,25.53,11.71,experiment x10
+2026-12-20T17:52:28+00:00,scale_out,api,cpu_pct_of_limit,78.21,3,4,cpu_pct_of_limit=78.21 > 60 for >= 12s,2026-12-20T17:52:09+00:00,19.41,,experiment x10
+2026-12-20T17:52:41+00:00,serving,api,,,,,new replica 027fb5771059 answered /health via nginx,2026-12-20T17:52:09+00:00,19.56,12.44,experiment x10
+2026-12-20T17:54:38+00:00,scale_in,api,cpu_pct_of_limit,1.88,4,3,cpu_pct_of_limit=1.88 < 30 for >= 90s,2026-12-20T17:52:58+00:00,99.37,,experiment x10
+2026-12-20T17:55:18+00:00,scale_in,worker,backlog_per_worker,0.0,10,9,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:54:18+00:00,60.16,,experiment x10
+2026-12-20T17:56:18+00:00,scale_in,api,cpu_pct_of_limit,1.86,3,2,cpu_pct_of_limit=1.86 < 30 for >= 90s,2026-12-20T17:54:48+00:00,90.0,,experiment x10
+2026-12-20T17:56:37+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:55:28+00:00,69.78,,experiment x10
+2026-12-20T17:57:58+00:00,scale_in,worker,backlog_per_worker,0.0,8,7,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:56:48+00:00,70.03,,experiment x10
+2026-12-20T17:59:18+00:00,scale_in,worker,backlog_per_worker,0.0,7,6,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T17:58:08+00:00,69.69,,experiment x10
+2026-12-20T18:00:16+00:00,stop,,,,,,,,,,experiment x10
+2026-12-20T18:07:07+00:00,start,,,,,,policy=policy.yaml run=scen_low_auto_r1,,,,experiment x10
+2026-12-20T18:12:51+00:00,start,,,,,,policy=policy.yaml run=scen_low_auto_r2,,,,experiment x10
+2026-12-20T18:18:35+00:00,start,,,,,,policy=policy.yaml run=scen_low_auto_r3,,,,experiment x10
+2026-12-20T18:30:11+00:00,start,,,,,,policy=policy.yaml run=scen_normal_auto_r1,,,,experiment x10
+2026-12-20T18:36:00+00:00,start,,,,,,policy=policy.yaml run=scen_normal_auto_r2,,,,experiment x10
+2026-12-20T18:41:50+00:00,start,,,,,,policy=policy.yaml run=scen_normal_auto_r3,,,,experiment x10
+2026-12-20T18:53:55+00:00,start,,,,,,policy=policy.yaml run=scen_peak_auto_r1,,,,experiment x10
+2026-12-20T18:54:27+00:00,scale_out,worker,backlog_per_worker,16.0,1,2,backlog_per_worker=16.00 > 5 for >= 0s,2026-12-20T18:54:27+00:00,0.0,,experiment x10
+2026-12-20T18:54:32+00:00,serving,worker,,,,,new replica 48e339263d61 heartbeat registered,2026-12-20T18:54:27+00:00,0.13,4.38,experiment x10
+2026-12-20T18:54:47+00:00,scale_out,worker,backlog_per_worker,30.0,2,3,backlog_per_worker=30.00 > 5 for >= 0s,2026-12-20T18:54:38+00:00,9.22,,experiment x10
+2026-12-20T18:54:53+00:00,serving,worker,,,,,new replica a74feccf09ce heartbeat registered,2026-12-20T18:54:38+00:00,9.3,5.96,experiment x10
+2026-12-20T18:55:07+00:00,scale_out,worker,backlog_per_worker,44.0,3,4,backlog_per_worker=44.00 > 5 for >= 0s,2026-12-20T18:54:58+00:00,9.49,,experiment x10
+2026-12-20T18:55:12+00:00,serving,worker,,,,,new replica 289a0cd9b7fc heartbeat registered,2026-12-20T18:54:58+00:00,9.58,4.66,experiment x10
+2026-12-20T18:55:28+00:00,scale_out,worker,backlog_per_worker,37.0,4,5,backlog_per_worker=37.00 > 5 for >= 0s,2026-12-20T18:55:17+00:00,10.54,,experiment x10
+2026-12-20T18:55:33+00:00,serving,worker,,,,,new replica 2c9aee0f297e heartbeat registered,2026-12-20T18:55:17+00:00,10.69,5.3,experiment x10
+2026-12-20T18:55:48+00:00,scale_out,worker,backlog_per_worker,19.2,5,6,backlog_per_worker=19.20 > 5 for >= 0s,2026-12-20T18:55:37+00:00,10.52,,experiment x10
+2026-12-20T18:55:53+00:00,serving,worker,,,,,new replica 2ef19a436da9 heartbeat registered,2026-12-20T18:55:37+00:00,10.65,5.05,experiment x10
+2026-12-20T18:56:08+00:00,scale_out,worker,backlog_per_worker,23.83,6,7,backlog_per_worker=23.83 > 5 for >= 0s,2026-12-20T18:55:59+00:00,9.6,,experiment x10
+2026-12-20T18:56:14+00:00,serving,worker,,,,,new replica 19236cfbf86a heartbeat registered,2026-12-20T18:55:59+00:00,9.72,5.07,experiment x10
+2026-12-20T18:56:28+00:00,scale_out,worker,backlog_per_worker,15.71,7,8,backlog_per_worker=15.71 > 5 for >= 0s,2026-12-20T18:56:18+00:00,9.52,,experiment x10
+2026-12-20T18:56:34+00:00,serving,worker,,,,,new replica 9e142b454e7c heartbeat registered,2026-12-20T18:56:18+00:00,9.67,5.45,experiment x10
+2026-12-20T18:56:48+00:00,scale_out,worker,backlog_per_worker,6.88,8,9,backlog_per_worker=6.88 > 5 for >= 0s,2026-12-20T18:56:39+00:00,9.1,,experiment x10
+2026-12-20T18:56:54+00:00,serving,worker,,,,,new replica ece9eaaafeab heartbeat registered,2026-12-20T18:56:39+00:00,9.25,5.18,experiment x10
+2026-12-20T18:58:07+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T18:56:59+00:00,68.46,,experiment x10
+2026-12-20T18:59:18+00:00,scale_in,worker,backlog_per_worker,0.0,8,7,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T18:58:17+00:00,60.83,,experiment x10
+2026-12-20T19:00:04+00:00,start,,,,,,policy=policy.yaml run=scen_peak_auto_r2,,,,experiment x10
+2026-12-20T19:00:46+00:00,scale_out,worker,backlog_per_worker,16.0,1,2,backlog_per_worker=16.00 > 5 for >= 0s,2026-12-20T19:00:46+00:00,0.0,,experiment x10
+2026-12-20T19:00:51+00:00,serving,worker,,,,,new replica 01969cf9c1fa heartbeat registered,2026-12-20T19:00:46+00:00,0.1,4.09,experiment x10
+2026-12-20T19:01:07+00:00,scale_out,worker,backlog_per_worker,27.5,2,3,backlog_per_worker=27.50 > 5 for >= 0s,2026-12-20T19:00:56+00:00,10.41,,experiment x10
+2026-12-20T19:01:11+00:00,serving,worker,,,,,new replica f1a9b3c243c7 heartbeat registered,2026-12-20T19:00:56+00:00,10.5,3.6,experiment x10
+2026-12-20T19:01:26+00:00,scale_out,worker,backlog_per_worker,33.0,3,4,backlog_per_worker=33.00 > 5 for >= 0s,2026-12-20T19:01:16+00:00,10.03,,experiment x10
+2026-12-20T19:01:30+00:00,serving,worker,,,,,new replica 8c0e3c7a193d heartbeat registered,2026-12-20T19:01:16+00:00,10.14,3.7,experiment x10
+2026-12-20T19:01:47+00:00,scale_out,worker,backlog_per_worker,19.25,4,5,backlog_per_worker=19.25 > 5 for >= 0s,2026-12-20T19:01:37+00:00,9.82,,experiment x10
+2026-12-20T19:01:52+00:00,serving,worker,,,,,new replica e5cb80207706 heartbeat registered,2026-12-20T19:01:37+00:00,10.07,4.71,experiment x10
+2026-12-20T19:02:07+00:00,scale_out,worker,backlog_per_worker,13.6,5,6,backlog_per_worker=13.60 > 5 for >= 0s,2026-12-20T19:01:56+00:00,10.53,,experiment x10
+2026-12-20T19:02:12+00:00,serving,worker,,,,,new replica 34345843d002 heartbeat registered,2026-12-20T19:01:56+00:00,10.64,4.82,experiment x10
+2026-12-20T19:02:27+00:00,scale_out,worker,backlog_per_worker,20.17,6,7,backlog_per_worker=20.17 > 5 for >= 0s,2026-12-20T19:02:17+00:00,10.63,,experiment x10
+2026-12-20T19:02:33+00:00,serving,worker,,,,,new replica 38e258b2c8f6 heartbeat registered,2026-12-20T19:02:17+00:00,10.81,4.94,experiment x10
+2026-12-20T19:02:47+00:00,scale_out,worker,backlog_per_worker,14.57,7,8,backlog_per_worker=14.57 > 5 for >= 0s,2026-12-20T19:02:37+00:00,10.16,,experiment x10
+2026-12-20T19:02:55+00:00,serving,worker,,,,,new replica f46c77c0db33 heartbeat registered,2026-12-20T19:02:37+00:00,10.42,7.51,experiment x10
+2026-12-20T19:03:08+00:00,scale_out,worker,backlog_per_worker,12.75,8,9,backlog_per_worker=12.75 > 5 for >= 0s,2026-12-20T19:02:59+00:00,9.31,,experiment x10
+2026-12-20T19:03:18+00:00,serving,worker,,,,,new replica 160c6f4b3e54 heartbeat registered,2026-12-20T19:02:59+00:00,9.58,9.39,experiment x10
+2026-12-20T19:04:46+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:03:37+00:00,69.3,,experiment x10
+2026-12-20T19:06:50+00:00,start,,,,,,policy=policy.yaml run=scen_peak_auto_r3,,,,experiment x10
+2026-12-20T19:07:23+00:00,scale_out,worker,backlog_per_worker,12.0,1,2,backlog_per_worker=12.00 > 5 for >= 0s,2026-12-20T19:07:23+00:00,0.0,,experiment x10
+2026-12-20T19:07:26+00:00,serving,worker,,,,,new replica 99290cc92e29 heartbeat registered,2026-12-20T19:07:23+00:00,0.07,3.61,experiment x10
+2026-12-20T19:07:43+00:00,scale_out,worker,backlog_per_worker,15.0,2,3,backlog_per_worker=15.00 > 5 for >= 0s,2026-12-20T19:07:32+00:00,10.71,,experiment x10
+2026-12-20T19:07:46+00:00,serving,worker,,,,,new replica dc76c223e483 heartbeat registered,2026-12-20T19:07:32+00:00,10.79,3.66,experiment x10
+2026-12-20T19:08:02+00:00,scale_out,worker,backlog_per_worker,26.0,3,4,backlog_per_worker=26.00 > 5 for >= 0s,2026-12-20T19:07:53+00:00,9.25,,experiment x10
+2026-12-20T19:08:06+00:00,serving,worker,,,,,new replica 5a87fbbb62be heartbeat registered,2026-12-20T19:07:53+00:00,9.34,3.91,experiment x10
+2026-12-20T19:08:23+00:00,scale_out,worker,backlog_per_worker,17.25,4,5,backlog_per_worker=17.25 > 5 for >= 0s,2026-12-20T19:08:12+00:00,10.67,,experiment x10
+2026-12-20T19:08:28+00:00,serving,worker,,,,,new replica 7a498b251e88 heartbeat registered,2026-12-20T19:08:12+00:00,10.84,4.71,experiment x10
+2026-12-20T19:08:43+00:00,scale_out,worker,backlog_per_worker,9.8,5,6,backlog_per_worker=9.80 > 5 for >= 0s,2026-12-20T19:08:32+00:00,10.76,,experiment x10
+2026-12-20T19:08:48+00:00,serving,worker,,,,,new replica 2bad664fc083 heartbeat registered,2026-12-20T19:08:32+00:00,10.93,4.94,experiment x10
+2026-12-20T19:09:02+00:00,scale_out,worker,backlog_per_worker,13.5,6,7,backlog_per_worker=13.50 > 5 for >= 0s,2026-12-20T19:08:52+00:00,10.1,,experiment x10
+2026-12-20T19:09:09+00:00,serving,worker,,,,,new replica 09d6bc968b0f heartbeat registered,2026-12-20T19:08:52+00:00,10.28,5.86,experiment x10
+2026-12-20T19:09:23+00:00,scale_out,worker,backlog_per_worker,8.0,7,8,backlog_per_worker=8.00 > 5 for >= 0s,2026-12-20T19:09:13+00:00,10.37,,experiment x10
+2026-12-20T19:09:30+00:00,serving,worker,,,,,new replica 9bdf70be0f07 heartbeat registered,2026-12-20T19:09:13+00:00,10.6,6.57,experiment x10
+2026-12-20T19:09:43+00:00,scale_out,worker,backlog_per_worker,5.12,8,9,backlog_per_worker=5.12 > 5 for >= 0s,2026-12-20T19:09:33+00:00,9.71,,experiment x10
+2026-12-20T19:09:50+00:00,serving,worker,,,,,new replica 99fc27a5f7e8 heartbeat registered,2026-12-20T19:09:33+00:00,9.95,6.17,experiment x10
+2026-12-20T19:11:02+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:09:53+00:00,68.78,,experiment x10
+2026-12-20T19:12:13+00:00,scale_in,worker,backlog_per_worker,0.0,8,7,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:11:12+00:00,60.46,,experiment x10
+2026-12-20T19:13:01+00:00,start,,,,,,policy=policy.yaml run=ramp,,,,experiment x10
+2026-12-20T19:15:04+00:00,scale_out,worker,backlog_per_worker,6.0,1,2,backlog_per_worker=6.00 > 5 for >= 0s,2026-12-20T19:15:04+00:00,0.0,,experiment x10
+2026-12-20T19:15:07+00:00,serving,worker,,,,,new replica 7bab087d2842 heartbeat registered,2026-12-20T19:15:04+00:00,0.07,2.79,experiment x10
+2026-12-20T19:17:14+00:00,scale_out,worker,backlog_per_worker,9.5,2,3,backlog_per_worker=9.50 > 5 for >= 0s,2026-12-20T19:17:14+00:00,0.0,,experiment x10
+2026-12-20T19:17:19+00:00,serving,worker,,,,,new replica 1fb3e23a67e2 heartbeat registered,2026-12-20T19:17:14+00:00,0.11,4.82,experiment x10
+2026-12-20T19:17:34+00:00,scale_out,worker,backlog_per_worker,15.0,3,4,backlog_per_worker=15.00 > 5 for >= 0s,2026-12-20T19:17:23+00:00,10.83,,experiment x10
+2026-12-20T19:17:40+00:00,serving,worker,,,,,new replica b95bda0b7a23 heartbeat registered,2026-12-20T19:17:23+00:00,10.92,5.04,experiment x10
+2026-12-20T19:17:55+00:00,scale_out,worker,backlog_per_worker,17.25,4,5,backlog_per_worker=17.25 > 5 for >= 0s,2026-12-20T19:17:44+00:00,10.46,,experiment x10
+2026-12-20T19:18:00+00:00,serving,worker,,,,,new replica 43e7ab86e666 heartbeat registered,2026-12-20T19:17:44+00:00,10.57,4.47,experiment x10
+2026-12-20T19:18:14+00:00,scale_out,worker,backlog_per_worker,33.2,5,6,backlog_per_worker=33.20 > 5 for >= 0s,2026-12-20T19:18:05+00:00,9.88,,experiment x10
+2026-12-20T19:18:20+00:00,serving,worker,,,,,new replica f0f58ab7c653 heartbeat registered,2026-12-20T19:18:05+00:00,10.05,5.03,experiment x10
+2026-12-20T19:18:35+00:00,scale_out,worker,backlog_per_worker,11.5,6,7,backlog_per_worker=11.50 > 5 for >= 0s,2026-12-20T19:18:24+00:00,10.53,,experiment x10
+2026-12-20T19:18:41+00:00,serving,worker,,,,,new replica 7d9a764f7113 heartbeat registered,2026-12-20T19:18:24+00:00,10.69,5.85,experiment x10
+2026-12-20T19:18:55+00:00,scale_out,worker,backlog_per_worker,9.29,7,8,backlog_per_worker=9.29 > 5 for >= 0s,2026-12-20T19:18:45+00:00,9.68,,experiment x10
+2026-12-20T19:19:02+00:00,serving,worker,,,,,new replica 592554bab1c7 heartbeat registered,2026-12-20T19:18:45+00:00,9.93,6.44,experiment x10
+2026-12-20T19:19:15+00:00,scale_out,worker,backlog_per_worker,18.75,8,9,backlog_per_worker=18.75 > 5 for >= 0s,2026-12-20T19:19:04+00:00,10.49,,experiment x10
+2026-12-20T19:19:23+00:00,serving,worker,,,,,new replica 4e2a9c4717bb heartbeat registered,2026-12-20T19:19:04+00:00,10.67,8.19,experiment x10
+2026-12-20T19:19:35+00:00,scale_out,worker,backlog_per_worker,8.0,9,10,backlog_per_worker=8.00 > 5 for >= 0s,2026-12-20T19:19:25+00:00,10.37,,experiment x10
+2026-12-20T19:19:44+00:00,serving,worker,,,,,new replica aa9a7cc8f9ec heartbeat registered,2026-12-20T19:19:25+00:00,10.98,8.39,experiment x10
+2026-12-20T19:21:34+00:00,scale_in,worker,backlog_per_worker,0.0,10,9,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:20:25+00:00,68.84,,experiment x10
+2026-12-20T19:22:44+00:00,scale_in,worker,backlog_per_worker,0.0,9,8,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:21:44+00:00,60.55,,experiment x10
+2026-12-20T19:24:04+00:00,scale_in,worker,backlog_per_worker,0.0,8,7,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:22:54+00:00,69.74,,experiment x10
+2026-12-20T19:25:24+00:00,scale_in,worker,backlog_per_worker,0.0,7,6,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-20T19:24:14+00:00,69.48,,experiment x10
+2026-12-20T22:10:36+00:00,start,,,,,,policy=policy.yaml run=web control room,,,,experiment x10
+2026-12-20T22:10:49+00:00,scale_out,worker,backlog_per_worker,85.0,1,2,backlog_per_worker=85.00 > 5 for >= 0s,2026-12-20T22:10:49+00:00,0.0,,experiment x10
+2026-12-20T22:10:57+00:00,serving,worker,,,,,new replica 9af5a69dbc5c heartbeat registered,2026-12-20T22:10:49+00:00,0.09,7.37,experiment x10
+2026-12-20T22:11:49+00:00,scale_out,worker,backlog_per_worker,21.5,2,3,backlog_per_worker=21.50 > 5 for >= 0s,2026-12-20T22:11:49+00:00,0.0,,experiment x10
+2026-12-20T22:11:54+00:00,serving,worker,,,,,new replica 88ba29d2a5ea heartbeat registered,2026-12-20T22:11:49+00:00,0.12,5.39,experiment x10

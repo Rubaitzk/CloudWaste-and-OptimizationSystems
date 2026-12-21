@@ -26,7 +26,7 @@ host autoscaler scales api + worker  |  Prometheus + Grafana watch everything
 | `results/` | **Data written by the experiments** (summary.csv, probe and scaling logs, per-run timeseries). The numbers in the report trace to these files |
 | root files | `docker-compose.yml`, `.env.example`, `tasks.py` / `Makefile` (task runners), `requirements-dev.txt`, `pytest.ini`, `AGENTS.md` + `PRODUCT.md` (instructions and product context that coding tools load automatically) |
 
-**Documentation is not in this repository.** It lives in `C:\Users\rubai\Downloads\CloudWaste-docs` (see its `README.md`):
+**Documentation is not in this repository.** The report is submitted separately; the working documents live in a folder of their own:
 the final report, results write-ups, plans, status log and screenshots. Scripts that generate documents write there
 through `libs/paths.py` (set `DOCS_DIR` in `.env`).
 
@@ -36,7 +36,7 @@ through `libs/paths.py` (set `DOCS_DIR` in `.env`).
 Copy-Item .env.example .env       # then replace every change-me value
 pip install -r requirements-dev.txt
 python tasks.py demo              # builds the web app + images, starts everything, creates a demo company, opens the browser
-python -m pytest -q tests         # 44 tests; the integration ones need the stack running
+python -m pytest -q tests         # 59 tests; the integration ones need the stack running
 ```
 
 - **Web app:** http://localhost:8080 - create a demo company, or sign in as `demo-analyst` / `demo-viewer` / `demo-billing`

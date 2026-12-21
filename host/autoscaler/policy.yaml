@@ -29,21 +29,28 @@ services:
     scale_in_below: 0.0001     # i.e. queue empty
     scale_in_for_s: 600        # queue empty for 10 min
     step: 1
+    scale_in_step: 3          # an empty queue means the extra workers have nothing to do, so remove them together
     cooldown_s: 120
 
   dashboard:
-    min: 1
-    max: 1                     # one Streamlit container locally (fixed host port 8501): decisions are logged only
-    signal: mem_pct_of_limit
+    min: 2                     # design: 2 to 30 tasks; capped at 8 on one laptop
+    max: 8
+    signal: memory_or_sessions # memory % of limit (design), or sessions per copy: CPU, not memory, runs out first
+    sessions_per_copy: 20      # measured: 6 copies hold 120 sessions with page load p95 under 3 s
     scale_out_above: 65
     scale_out_for_s: 120
     scale_in_below: 35
     scale_in_for_s: 900
-    step: 1
-    cooldown_s: 180
+    step: 2
+    scale_in_step: 1
+    cooldown_s: 120
 
 prewarm:                       # scheduled pre-warming (07:30 weekdays) - also triggerable with --prewarm-now
   - cron_weekdays: [0, 1, 2, 3, 4]
     at_utc: "07:30"
     set: { api: 3, worker: 3 }
     hold_s: 1800               # scale-in is suppressed for this long after pre-warming
+  - cron_weekdays: [0, 1, 2, 3, 4, 5, 6]     # nightly analysis: workers start before the 01:00 run
+    at_utc: "01:00"
+    set: { worker: 3 }
+    hold_s: 900

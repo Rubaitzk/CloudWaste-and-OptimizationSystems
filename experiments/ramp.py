@@ -47,7 +47,18 @@ PROJECT = os.getenv("COMPOSE_PROJECT_NAME", "cloudwaste")
 REDIS_URL = f"redis://127.0.0.1:{os.getenv('REDIS_PORT', '6379')}/0"
 # design scenario sizes (Assignment 2 Table 10): VMs, dashboard users
 LEVELS = {"idle": (0, 0), "low": (350, 8), "normal": (1500, 32), "peak": (5000, 120)}
-CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.25}       # keep in sync with docker-compose.yml
+
+
+def weekday_levels(hour_seconds: float) -> list[tuple[str, float]]:
+    """A 24-hour weekday at Normal demand (Assignment 2 Appendix B and Figure 5): 1,500 VMs report all day; dashboard
+    sessions follow a sine shape between 08:00 and 20:00 (base 3, peak 32). Each hour lasts `hour_seconds`."""
+    phases = []
+    for hour in range(24):
+        shape = math.sin(math.pi * (hour + 0.5 - 8) / 12) if 8 <= hour < 20 else 0.0
+        LEVELS[f"h{hour:02d}"] = (1500, round(3 + (32 - 3) * shape))
+        phases.append((f"h{hour:02d}", hour_seconds))
+    return phases
+CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.5}       # keep in sync with docker-compose.yml
 MEM_LIMIT_GB = {"api": 0.5, "worker": 2.0, "dashboard": 2.0}
 NODE_MEM_GB = 6.8                                                  # Assignment 2 sec. 2.1 memory-based node rule
 
@@ -146,7 +157,10 @@ def main() -> int:
     ap.add_argument("--label", default="ramp")
     ap.add_argument("--note", default="", help="layout, e.g. autoscaled or static api=2 worker=1")
     a = ap.parse_args()
-    phases = [(p.split(":")[0], float(p.split(":")[1])) for p in a.phases.split(",")]
+    if a.phases.startswith("weekday:"):                       # weekday:<seconds per hour>
+        phases = weekday_levels(float(a.phases.split(":")[1]))
+    else:
+        phases = [(p.split(":")[0], float(p.split(":")[1])) for p in a.phases.split(",")]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out_dir = ROOT / "results"
     out_dir.mkdir(exist_ok=True)
@@ -253,6 +267,8 @@ def main() -> int:
             vms, users = LEVELS[name]
             state["measure"] = a.measure == "all" or (name == main_phase and not seen_main)
             seen_main = seen_main or name == main_phase
+            if name == "h01":                                  # the 01:00 nightly analysis of every tenant
+                s.post(f"{API}/v1/admin/run/analyze", headers={"X-Admin-Token": ADMIN}, timeout=60).raise_for_status()
             state.update(phase=name, tenants=min(n_tenants, math.ceil(vms * a.vm_scale / a.vms_per_tenant)), users=users)
             print(f"[{time.time() - t_start:6.0f}s] phase {name}: {state['tenants'] * a.vms_per_tenant} VMs, {users} users", flush=True)
             phase_end = time.time() + dur

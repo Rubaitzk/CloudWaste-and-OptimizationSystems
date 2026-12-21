@@ -33,6 +33,22 @@ def load_policy(path: str | Path) -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
+def established(proc_net_tcp: str, port: int) -> int:
+    """Open connections on `port` in the text of /proc/net/tcp and tcp6: one per signed-in dashboard session."""
+    n = 0
+    for line in proc_net_tcp.splitlines():
+        parts = line.split()
+        if len(parts) > 3 and parts[3] == "01" and parts[1].endswith(f":{port:04X}"):
+            n += 1
+    return n
+
+
+def dashboard_signal(mem_pct: float, sessions: int, replicas: int, cfg: dict) -> float:
+    """Memory %, or session load on the same scale: `sessions_per_copy` sessions per copy reads as the scale-out threshold."""
+    per_copy = sessions / max(1, replicas)
+    return max(mem_pct, per_copy / float(cfg["sessions_per_copy"]) * float(cfg["scale_out_above"]))
+
+
 def decide(replicas: int, value: float | None, cfg: dict, st: SvcState, now: float, compression: float = 1.0) -> Decision:
     """Decide one service. Mutates `st` (timers, last action). `compression` divides all policy durations."""
     lo, hi, step = int(cfg["min"]), int(cfg["max"]), int(cfg.get("step", 1))
@@ -68,7 +84,7 @@ def decide(replicas: int, value: float | None, cfg: dict, st: SvcState, now: flo
             return Decision("none", replicas, "pre-warm hold")
         started = st.in_since
         st.last_action_at, st.out_since, st.in_since = now, None, None
-        return Decision("in", max(lo, replicas - step),
+        return Decision("in", max(lo, replicas - int(cfg.get("scale_in_step", step))),
                         f"{cfg['signal']}={value:.2f} < {in_th:g} for >= {float(cfg['scale_in_for_s']) / c:.0f}s", started)
     return Decision("none", replicas, "within band")
 

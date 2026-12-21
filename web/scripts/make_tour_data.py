@@ -1,10 +1,10 @@
 """Writes web/src/lib/tourData.ts from the saved result files, so every chart on the tour page is the measured data.
-Run: python web/scripts/make_tour_data.py   (sources: results/strategy_eval.csv, results/ramp_20261220T191301Z_timeseries.csv)"""
+Run: python web/scripts/make_tour_data.py   (sources: results/strategy_eval.csv, results/ramp_20261221T164729Z_timeseries.csv)"""
 import collections, csv, json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-RAMP = "ramp_20261220T191301Z_timeseries.csv"
+RAMP = "ramp_20261221T164729Z_timeseries.csv"
 
 by = collections.defaultdict(list)
 risk = collections.defaultdict(list)

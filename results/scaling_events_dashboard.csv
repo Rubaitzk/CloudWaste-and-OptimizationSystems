@@ -1,0 +1,10 @@
+timestamp,event,service,signal,value,old,new,reason,breach_started,seconds_breach_to_decision,seconds_to_serving,mode
+2026-12-21T16:19:01+00:00,start,,,,,,policy=policy.yaml run=dashboard-peak-120,,,,experiment x10
+2026-12-21T16:19:01+00:00,node_model,nodes,,,,2,"reserved task memory, 85 % of 8 GB per node",,,,experiment x10
+2026-12-21T16:19:04+00:00,scale_out,api,cpu_pct_of_limit,0.22,1,2,below minimum 2,,,,experiment x10
+2026-12-21T16:19:08+00:00,serving,api,,,,,new replica a64da75357e6 answered /health via nginx,,,2.97,experiment x10
+2026-12-21T16:19:44+00:00,scale_out,dashboard,memory_or_sessions,138.12,2,4,memory_or_sessions=138.12 > 65 for >= 12s,2026-12-21T16:19:24+00:00,19.88,,experiment x10
+2026-12-21T16:20:14+00:00,scale_out,dashboard,memory_or_sessions,97.5,4,6,memory_or_sessions=97.50 > 65 for >= 12s,2026-12-21T16:19:55+00:00,19.9,,experiment x10
+2026-12-21T16:20:21+00:00,node_model,nodes,,,2,3,"reserved task memory, 85 % of 8 GB per node",,,,experiment x10
+2026-12-21T16:21:25+00:00,scale_out,dashboard,memory_or_sessions,67.71,6,8,memory_or_sessions=67.71 > 65 for >= 12s,2026-12-21T16:21:05+00:00,19.97,,experiment x10
+2026-12-21T16:23:11+00:00,stop,,,,,,,,,,experiment x10

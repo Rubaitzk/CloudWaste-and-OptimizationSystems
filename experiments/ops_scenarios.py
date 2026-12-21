@@ -149,6 +149,7 @@ def roll(service: str, env: dict, n: int) -> list[dict]:
 def rolling_update(tenant: int) -> None:
     scale("api", 2); scale("worker", 2)
     time.sleep(8)
+    run_analysis(tenant)                           # so that "before" is this version's own result
     before = s2_count(tenant)
     p, path = start_probe("rolling_update", 240)
     new = {"APP_VERSION": "1.1", "S2_HEADROOM": "1.25"}

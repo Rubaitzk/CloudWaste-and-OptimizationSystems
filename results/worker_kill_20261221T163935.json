@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-12-21T16:39:32.179940+00:00",
+  "jobs": 12,
+  "workers": 2,
+  "killed_container": "cwbench-worker-1",
+  "killed_job_id": "98fd83a0b5d14035a04d86a90352961f",
+  "killed_job_completed_by": "936c8138fe56",
+  "killed_job_attempts": 2,
+  "seconds_kill_to_killed_job_done": 54.8,
+  "seconds_total": 58.3,
+  "completed": 12,
+  "lost": 0,
+  "lost_ids": [],
+  "queue_after": {
+    "queue_length": 0,
+    "processing": 0,
+    "dead": 0
+  },
+  "heartbeat_ttl_s": 30,
+  "reap_interval_s": 60
+}

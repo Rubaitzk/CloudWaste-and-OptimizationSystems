@@ -47,12 +47,23 @@ def run_migrations(database_url_: str | None = None) -> list[str]:
                     conn.execute("INSERT INTO schema_migrations(version) VALUES (%s)", (version,))
                 applied.append(version)
             _sync_app_role(conn)
+            _sync_replication_role(conn)
         finally:
             try:
                 conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK_KEY,))
             except Exception:
                 pass
     return applied
+
+
+def _sync_replication_role(conn) -> None:
+    """Login used by the standby database (REPL_PASSWORD)."""
+    pw = os.getenv("REPL_PASSWORD")
+    if not pw:
+        return
+    if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname = 'replicator'").fetchone():
+        conn.execute("CREATE ROLE replicator")
+    conn.execute(sql.SQL("ALTER ROLE replicator WITH REPLICATION LOGIN PASSWORD {}").format(sql.Literal(pw)))
 
 
 def _sync_app_role(conn) -> None:

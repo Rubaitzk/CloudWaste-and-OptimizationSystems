@@ -1,0 +1,37 @@
+{
+  "think_time_s": 60.0,
+  "warmup_load_s": 2.49,
+  "target_p95_s": 3,
+  "steps": [
+    {
+      "sessions": 8,
+      "browser_loads": 20,
+      "failed_loads": 0,
+      "median_s": 1.67,
+      "p95_s": 2.02,
+      "max_s": 2.06,
+      "measured_within_hold": true,
+      "background": [
+        "READY signed_in=8 failed=0",
+        "sign-in render: n=8 median=0.33s p95=0.58s max=0.68s",
+        "reload: n=22 median=0.20s p95=0.33s max=0.53s",
+        "sessions=8 failed=0"
+      ]
+    },
+    {
+      "sessions": 32,
+      "browser_loads": 20,
+      "failed_loads": 0,
+      "median_s": 1.82,
+      "p95_s": 2.11,
+      "max_s": 2.15,
+      "measured_within_hold": true,
+      "background": [
+        "READY signed_in=32 failed=0",
+        "sign-in render: n=32 median=0.31s p95=0.44s max=0.86s",
+        "reload: n=82 median=0.15s p95=0.37s max=1.02s",
+        "sessions=32 failed=0"
+      ]
+    }
+  ]
+}

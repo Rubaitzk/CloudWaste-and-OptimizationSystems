@@ -1,0 +1,51 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_USER: cloudwaste
+      POSTGRES_PASSWORD: ci-only-password   # secret-scan-allow (throwaway database inside the CI job)
+      POSTGRES_PORT: "5432"
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: cloudwaste, POSTGRES_PASSWORD: ci-only-password, POSTGRES_DB: cloudwaste }   # secret-scan-allow
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q tests
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pip-audit
+      - run: for s in api worker dashboard simulator; do pip-audit -r services/$s/requirements.txt; done
+
+  build:
+    needs: [test, scan]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose build api worker dashboard
+      - uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "cloudwaste-api:latest", severity: "CRITICAL", ignore-unfixed: true, exit-code: "1" }
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - run: terraform -chdir=infra/terraform fmt -check
+      - run: terraform -chdir=infra/terraform init -backend=false
+      - run: terraform -chdir=infra/terraform validate

@@ -1,0 +1,36 @@
+{
+  "scenario": "pg_dump -Fc of the live DB, pg_restore into a scratch DB",
+  "seconds_backup": 11.1,
+  "backup_bytes": 75003048,
+  "seconds_restore": 47.9,
+  "row_counts": {
+    "cloudwaste": {
+      "tenants": 5,
+      "vms": 1900,
+      "metrics": 7660800,
+      "metrics_hourly": 608000,
+      "findings": 1700
+    },
+    "cloudwaste_restore": {
+      "tenants": 5,
+      "vms": 1900,
+      "metrics": 7660800,
+      "metrics_hourly": 608000,
+      "findings": 1700
+    }
+  },
+  "counts_match": true,
+  "probe_file": "probe_ops_backup_restore_20261221T163935Z.csv",
+  "probe_requests": 108,
+  "probe_failed": 0,
+  "availability_pct": 100.0,
+  "first_failure": null,
+  "last_failure": null,
+  "hosts_seen": [
+    "68578ddd4b14",
+    "a72f29a0c4a4"
+  ],
+  "versions_seen": [
+    "1.0"
+  ]
+}

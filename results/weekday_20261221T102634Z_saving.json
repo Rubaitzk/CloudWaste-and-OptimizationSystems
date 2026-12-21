@@ -1,0 +1,21 @@
+{
+  "timeseries": "weekday_20261221T102634Z_timeseries.csv",
+  "samples": 216,
+  "elastic_nodes_mean": 2,
+  "elastic_nodes_min": 2,
+  "elastic_nodes_max": 2,
+  "peak_tasks": {
+    "api": 2,
+    "worker": 3,
+    "dashboard": 2
+  },
+  "static_nodes": {
+    "run_peak": 2,
+    "design_peak": 9
+  },
+  "saving_pct": {
+    "run_peak": 0.0,
+    "design_peak": 77.8
+  },
+  "under_provisioned_samples_pct": 2.3
+}

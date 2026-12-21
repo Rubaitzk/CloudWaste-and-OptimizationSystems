@@ -10,7 +10,7 @@ type Alert = { id: number; kind: string; severity: string; message: string; crea
 
 export default function Settings() {
   const { me, signOut } = useAuth();
-  const manage = can(me?.role, "manage");
+  const manage = can(me?.role, "manage") && !!me?.mfa_enabled;   // managing needs two-step sign-in
   return (
     <>
       <div className="grid-2-even">
@@ -25,13 +25,52 @@ export default function Settings() {
         </Sheet>
         <Alerts />
       </div>
-      {manage ? <Users /> : <Sheet title="Users"><p className="note">Only admins manage users, keys and the company.</p></Sheet>}
+      <TwoStep />
+      {manage ? <Users /> : <Sheet title="Users"><p className="note">{can(me?.role, "manage")
+        ? "Turn on two-step sign-in above to manage users, keys and the company."
+        : "Only admins manage users, keys and the company."}</p></Sheet>}
       <div className="grid-2-even">
         {can(me?.role, "export") && <Export />}
         {manage && <Keys />}
       </div>
       {manage && <Delete onDone={signOut} />}
     </>
+  );
+}
+
+function TwoStep() {
+  const { me, refresh } = useAuth();
+  const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (step: () => Promise<void>) => {
+    setBusy(true); setErr(null);
+    try { await step(); } catch (x) { setErr(x); } finally { setBusy(false); }
+  };
+  const start = () => run(async () => setSetup(await api.post("/v1/auth/mfa/setup")));
+  const confirm = (e: FormEvent) => {
+    e.preventDefault();
+    run(async () => { await api.post("/v1/auth/mfa/enable", { code }); setSetup(null); refresh(); });
+  };
+  return (
+    <Sheet title="Two-step sign-in">
+      {me?.mfa_enabled ? <p className="lead">On. Signing in asks for a code from your authenticator app.</p> : (
+        <>
+          <p className="lead">Required for admins. Use any authenticator app (Google Authenticator, Microsoft Authenticator).</p>
+          {!setup ? <div style={{ marginTop: 12 }}><Button onClick={start} busy={busy}>Set up</Button></div> : (
+            <form onSubmit={confirm} style={{ marginTop: 12, display: "grid", gap: 10 }}>
+              <p>Add this key to the app (shown once): <code style={{ wordBreak: "break-all" }}>{setup.secret}</code></p>
+              <p><a href={setup.otpauth_uri}>Open in an authenticator app</a></p>
+              <div className="field"><label htmlFor="mfa">Six-digit code</label>
+                <input id="mfa" className="input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required minLength={6} /></div>
+              <Button type="submit" variant="primary" busy={busy}>Turn on</Button>
+            </form>
+          )}
+        </>
+      )}
+      {err != null && <div style={{ marginTop: 10 }}><ErrorNote error={err} /></div>}
+    </Sheet>
   );
 }
 
