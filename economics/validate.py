@@ -82,23 +82,6 @@ def bytes_per_row() -> float | None:
     return statistics.median(vals) if vals else None
 
 
-def operating_window() -> tuple[float, str, str, str]:
-    """Hands-on operating time = first to last timestamp of the Stage 4-7 run result files (UTC)."""
-    from datetime import datetime, timezone
-    stamps = []
-    for pat in ("scen_*_summary.json", "ramp_*_summary.json", "stress_*_summary.json", "ops_*.json", "worker_kill_*.json"):
-        for f in (ROOT / "results").glob(pat):
-            t = f.stem.split("_")[-2] if f.stem.endswith("summary") else f.stem.split("_")[-1]
-            try:
-                stamps.append(datetime.strptime(t.rstrip("Z"), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc))
-            except ValueError:
-                continue
-    if not stamps:
-        return 0.0, "-", "-", "-"
-    a, b = min(stamps), max(stamps)
-    return (b - a).total_seconds() / 3600, a.date().isoformat(), a.strftime("%H:%M"), b.strftime("%H:%M")
-
-
 def main() -> int:
     env = ROOT / ".env"
     if env.exists():
@@ -111,7 +94,6 @@ def main() -> int:
     bpr = bytes_per_row()
     db_now = measured_db_bytes()
     ops_hours_actual = os.getenv("OPS_HOURS_ACTUAL")                     # optional team-reported hours
-    ops_h, ops_day, ops_first, ops_last = operating_window()
 
     rows_csv: list[dict] = []
     md: list[str] = ["# Economics validation (Stage 8)", "",
@@ -128,11 +110,8 @@ def main() -> int:
                      f"{SAMPLES_PER_VM_MONTH:,} samples per VM-month x scenario VMs." if bpr else "- Storage: not measured.",
                      "- DB instance, ALB, NAT, network transfer, monitoring allowance: design values (not measurable locally; "
                      "no real network egress, single DB container).",
-                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed (30 / 60 / 100 h per month). Measured hands-on "
-                     f"operating time for the whole Stage 4-7 experiment programme: {ops_h:.1f} h on {ops_day} "
-                     f"({ops_first}-{ops_last} UTC, from the timestamps of every run's result file), almost all of it "
-                     "scripted (`run_all.py`, `ops_scenarios.py`, autoscaler). One day of experiments cannot be "
-                     "extrapolated to a month of production support, so the design hours are kept for costing"
+                     f"- Operations: design hours x ${OPS_RATE:.0f}/h imputed (30 / 60 / 100 h per month). Hands-on support time "
+                     "was not measured, so the design hours are kept for costing"
                      + (f"; team-reported hours: {ops_hours_actual} h/month." if ops_hours_actual else "."), ""]
 
     md += ["## Provider view: estimate vs measured (monthly, USD)", ""]

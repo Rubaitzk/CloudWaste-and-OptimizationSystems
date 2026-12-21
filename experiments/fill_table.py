@@ -45,7 +45,7 @@ METRICS = [  # (column in summary.csv, label in the table, format)
     ("over_provisioning_ratio", "Over-provisioning ratio", "{:.2f}"),
     ("under_provisioned_time_pct", "Under-provisioned time %", "{:.1f}"),
     ("est_aws_cost_usd_month", "Est. monthly AWS cost (USD)", "{:.0f}"),
-    ("est_cost_per_vm", "Est. cost per VM (USD/month)", "{:.3f}"),
+    ("est_cost_per_vm", "Est. full cost per VM incl. support (USD/month)", "{:.3f}"),
 ]
 
 

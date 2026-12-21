@@ -45,12 +45,15 @@
   },
   "max_queue_length": 133,
   "queue_drain_s": 0.0,
-  "over_provisioning_ratio": 0.44,
-  "under_provisioned_time_pct": 90.0,
+  "over_provisioning_ratio": 1.15,
+  "under_provisioned_time_pct": 10.0,
   "est_nodes_mean": 2.06,
   "est_aws_cost_usd_month": 2465.1,
   "est_cost_per_vm": 0.493,
   "cost_usd_run_estimate": 0.0165,
   "note": "autoscaled (experiment mode x10), start api=2 worker=1",
-  "timeseries": "scen_peak_auto_r1_20261221T100819Z_timeseries.csv"
+  "timeseries": "scen_peak_auto_r1_20261221T100819Z_timeseries.csv",
+  "over_provisioning_ratio_replica_rule": 0.44,
+  "under_provisioned_time_pct_replica_rule": 90.0,
+  "table12_definitions": "Assignment 2 Table 12 (p95 > 500 ms or queue wait > 5 min; node-hours by memory rule)"
 }

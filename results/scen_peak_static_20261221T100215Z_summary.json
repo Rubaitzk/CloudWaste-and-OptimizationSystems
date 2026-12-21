@@ -45,12 +45,15 @@
   },
   "max_queue_length": 498,
   "queue_drain_s": 0.0,
-  "over_provisioning_ratio": 0.06,
-  "under_provisioned_time_pct": 100.0,
+  "over_provisioning_ratio": 1.0,
+  "under_provisioned_time_pct": 4.8,
   "est_nodes_mean": 2.0,
   "est_aws_cost_usd_month": 2460.77,
   "est_cost_per_vm": 0.492,
   "cost_usd_run_estimate": 0.0112,
   "note": "static api=2 worker=1: static low layout under Peak load (under-provisioned)",
-  "timeseries": "scen_peak_static_20261221T100215Z_timeseries.csv"
+  "timeseries": "scen_peak_static_20261221T100215Z_timeseries.csv",
+  "over_provisioning_ratio_replica_rule": 0.06,
+  "under_provisioned_time_pct_replica_rule": 100.0,
+  "table12_definitions": "Assignment 2 Table 12 (p95 > 500 ms or queue wait > 5 min; node-hours by memory rule)"
 }

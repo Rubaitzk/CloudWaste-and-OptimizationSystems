@@ -123,3 +123,8 @@ timestamp,event,service,signal,value,old,new,reason,breach_started,seconds_breac
 2026-12-21T11:44:23+00:00,scale_out,worker,backlog_per_worker,37.0,1,2,backlog_per_worker=37.00 > 5 for >= 0s,2026-12-21T11:44:23+00:00,0.0,,experiment x10
 2026-12-21T11:44:26+00:00,serving,worker,,,,,new replica 3e9c5e8f9f4e heartbeat registered,2026-12-21T11:44:23+00:00,0.17,2.84,experiment x10
 2026-12-21T11:45:43+00:00,scale_in,worker,backlog_per_worker,0.0,2,1,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-21T11:44:34+00:00,69.84,,experiment x10
+2026-12-21T16:47:29+00:00,start,,,,,,policy=policy.yaml run=ramp,,,,experiment x10
+2026-12-21T16:47:29+00:00,node_model,nodes,,,,2,"reserved task memory, 85 % of 8 GB per node",,,,experiment x10
+2026-12-21T16:52:33+00:00,scale_out,worker,backlog_per_worker,33.0,1,2,backlog_per_worker=33.00 > 5 for >= 0s,2026-12-21T16:52:33+00:00,0.0,,experiment x10
+2026-12-21T16:52:37+00:00,serving,worker,,,,,new replica 4698e4162856 heartbeat registered,2026-12-21T16:52:33+00:00,0.17,3.45,experiment x10
+2026-12-21T16:53:43+00:00,scale_in,worker,backlog_per_worker,0.0,2,1,backlog_per_worker=0.00 < 0.0001 for >= 60s,2026-12-21T16:52:43+00:00,60.01,,experiment x10
