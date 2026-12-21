@@ -17,6 +17,7 @@ x-db-env: &db-env
 services:
   postgres:
     image: postgres:16
+    init: true                                           # reaps orphaned health checks; without it they restart PostgreSQL
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -43,7 +44,7 @@ services:
       certgen: { condition: service_completed_successfully }
     ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]     # localhost only: host-run tools/tests connect directly
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "exec pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -53,6 +54,7 @@ services:
 
   postgres-replica:                                      # standby + read replica (RDS Multi-AZ / replica in the design)
     image: postgres:16
+    init: true                                           # reaps orphaned health checks; without it they restart PostgreSQL
     environment:
       PGDATA: /var/lib/postgresql/data
       REPL_PASSWORD: ${REPL_PASSWORD:-change-me-repl}
