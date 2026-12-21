@@ -36,7 +36,7 @@ through `libs/paths.py` (set `DOCS_DIR` in `.env`).
 Copy-Item .env.example .env       # then replace every change-me value
 pip install -r requirements-dev.txt
 python tasks.py demo              # builds the web app + images, starts everything, creates a demo company, opens the browser
-python -m pytest -q tests         # 44 tests; the integration ones need the stack running
+python -m pytest -q tests         # 59 tests; the integration ones need the stack running
 ```
 
 - **Web app:** http://localhost:8080 - create a demo company, or sign in as `demo-analyst` / `demo-viewer` / `demo-billing`
