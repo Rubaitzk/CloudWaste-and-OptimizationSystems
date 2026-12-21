@@ -97,3 +97,20 @@ def test_prewarm_due_once_per_weekday():
     assert prewarm_due(monday, pol, fired)["set"] == {"api": 3}
     assert prewarm_due(monday, pol, fired) is None             # only once
     assert prewarm_due(datetime(2026, 12, 26, 7, 31, tzinfo=timezone.utc), pol, fired) is None   # Saturday
+
+
+def test_node_rule_follows_reserved_memory():
+    from host.autoscaler.nodes import nodes_needed
+    assert nodes_needed(2, 1, 2) == 2                 # 7 GB -> design minimum of 2 nodes
+    assert nodes_needed(6, 10, 4) == 5                # 31 GB / 6.8
+    assert nodes_needed(6, 40, 30) == 10              # capped at the design maximum
+
+
+def test_scale_in_can_remove_several_idle_workers_at_once():
+    from host.autoscaler.policy import SvcState, decide
+    cfg = {"signal": "backlog", "min": 1, "max": 10, "scale_out_above": 5, "scale_out_for_s": 0, "scale_in_below": 0.0001,
+           "scale_in_for_s": 600, "step": 1, "scale_in_step": 3, "cooldown_s": 120}
+    st = SvcState()
+    assert decide(8, 0, cfg, st, 0).action == "none"
+    d = decide(8, 0, cfg, st, 600)
+    assert (d.action, d.new) == ("in", 5)

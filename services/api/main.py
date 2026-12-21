@@ -280,6 +280,55 @@ class GzipRequest:
 app.add_middleware(GzipRequest)
 
 
+def component_status() -> dict[str, bool]:
+    """Health of each part of the service. No tenant data."""
+    def answers(check) -> bool:
+        try:
+            check()
+            return True
+        except Exception:
+            return False
+
+    def database():
+        with admin_pool.connection(timeout=2) as c:
+            c.execute("SELECT 1")
+
+    def standby():
+        with admin_pool.connection(timeout=2) as c:
+            assert c.execute("SELECT count(*) AS n FROM pg_stat_replication").fetchone()["n"] >= 1
+
+    def workers():
+        assert next(iter(rds.scan_iter(match=Q.HEARTBEAT_PREFIX + "*", count=1000)), None)
+
+    def storage():
+        archive.client()
+
+    checks = {"Collection and API": lambda: None, "Database": database, "Standby database": standby,
+              "Job queue": rds.ping, "Analysis workers": workers}
+    if archive.enabled():
+        checks["File storage"] = storage
+    return {name: answers(check) for name, check in checks.items()}
+
+
+@app.get("/status")
+def status_page(format: Literal["html", "json"] = "html"):
+    """Public status page (Assignment 2 sec. on availability)."""
+    parts = component_status()
+    overall = "All systems working" if all(parts.values()) else "Some parts are not working"
+    now = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    if format == "json":
+        return {"status": overall, "components": parts, "checked_at": now}
+    rows = "".join(f'<tr><td>{name}</td><td class="{"up" if ok else "down"}">{"Working" if ok else "Not working"}</td></tr>'
+                   for name, ok in parts.items())
+    return Response(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="refresh" content="30"><title>CloudWaste status</title>
+<style>body{{font:16px/1.5 Georgia,serif;max-width:34rem;margin:3rem auto;padding:0 1rem;color:#1c1c1c}}
+table{{width:100%;border-collapse:collapse}}td{{padding:.6rem 0;border-bottom:1px solid #ddd}}td+td{{text-align:right}}
+.up{{color:#1d6b35}}.down{{color:#a3271b;font-weight:bold}}small{{color:#666}}</style>
+<h1>CloudWaste status</h1><p><strong>{overall}.</strong></p><table>{rows}</table>
+<p><small>Checked {now}. This page refreshes every 30 seconds.</small></p></html>""", media_type="text/html")
+
+
 # ---------- models ----------
 class VmIn(BaseModel):
     vm_id: str

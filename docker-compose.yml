@@ -123,9 +123,10 @@ services:
       - ./infra/nginx/api-locations.conf:/etc/nginx/api-locations.conf:ro
       - ./infra/nginx/web-location.conf:/etc/nginx/web-location.conf:ro
       - ./infra/nginx/http-${HTTP_MODE:-redirect}.conf:/etc/nginx/http-mode.conf:ro
+      - ./infra/nginx/dash-listen-${HTTP_MODE:-redirect}.conf:/etc/nginx/dash-listen.conf:ro
       - certs:/etc/nginx/certs:ro
       - ./web/dist:/usr/share/nginx/html:ro            # web app build
-    ports: ["${API_PORT:-8080}:80", "${TLS_PORT:-8443}:443"]
+    ports: ["${API_PORT:-8080}:80", "${TLS_PORT:-8443}:443", "${DASHBOARD_PORT:-8501}:8501"]
     extra_hosts: ["host.docker.internal:host-gateway"]          # control service on the host (python host/control/control.py)
     depends_on:
       api: { condition: service_started }
@@ -151,11 +152,10 @@ services:
     environment:
       <<: *db-env
       READ_DATABASE_URL: postgresql://cw_app:${CW_APP_PASSWORD:-change-me-app}@postgres-replica:5432/${POSTGRES_DB}
-    ports: ["8501:8501"]
     depends_on: { postgres: { condition: service_healthy }, api: { condition: service_started } }
     restart: always
     stop_grace_period: 20s
-    deploy: { resources: { limits: { cpus: "0.5", memory: 2g } } }        # design: 0.25 vCPU; raised to 0.5 after measuring page load (docs/EXPERIMENT_RESULTS.md section 4)
+    deploy: { replicas: 2,  resources: { limits: { cpus: "0.5", memory: 2g } } }        # design: 0.25 vCPU; raised to 0.5 after measuring page load (docs/EXPERIMENT_RESULTS.md section 4)
 
 
   simulator:

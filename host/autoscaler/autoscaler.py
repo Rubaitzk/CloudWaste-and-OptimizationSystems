@@ -34,6 +34,7 @@ for _line in (ROOT / ".env").read_text(encoding="utf-8").splitlines() if (ROOT /
         _k, _v = _line.split("=", 1)
         os.environ.setdefault(_k.strip(), _v.strip())
 
+from host.autoscaler.nodes import nodes_needed  # noqa: E402
 from host.autoscaler.policy import SvcState, decide, load_policy, prewarm_due  # noqa: E402
 from libs import queue as Q  # noqa: E402
 
@@ -160,6 +161,7 @@ def main() -> int:
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True)
     states = {svc: SvcState() for svc in pol["services"]}
     fired: set[str] = set()
+    nodes = 0
     t_end = time.time() + a.duration if a.duration else float("inf")
     print(f"autoscaler started mode={mode} interval={pol['interval_s']}s events={events}", flush=True)
     log_event(events, {"timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": "start", "mode": mode,
@@ -170,6 +172,11 @@ def main() -> int:
         now_dt = datetime.now(timezone.utc)
         replicas = {svc: len(containers(svc)) for svc in pol["services"]}
         sig = read_signals(rds, replicas)
+        need = nodes_needed(replicas.get("api", 0), replicas.get("worker", 0), replicas.get("dashboard", 0))
+        if need != nodes:                       # modelled: one laptop has no real nodes to add
+            log_event(events, {"timestamp": now_dt.isoformat(timespec="seconds"), "event": "node_model", "service": "nodes",
+                               "old": nodes or "", "new": need, "mode": mode, "reason": "reserved task memory, 85 % of 8 GB per node"})
+            nodes = need
         frozen = kill.exists()
 
         entry = pol["prewarm"][0] if (a.prewarm_now and pol.get("prewarm")) else prewarm_due(now_dt, pol, fired)

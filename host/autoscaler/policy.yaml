@@ -29,11 +29,12 @@ services:
     scale_in_below: 0.0001     # i.e. queue empty
     scale_in_for_s: 600        # queue empty for 10 min
     step: 1
+    scale_in_step: 3          # an empty queue means the extra workers have nothing to do, so remove them together
     cooldown_s: 120
 
   dashboard:
-    min: 1
-    max: 1                     # one Streamlit container locally (fixed host port 8501): decisions are logged only
+    min: 2                     # design: 2 to 30 tasks; capped at 4 on one laptop
+    max: 4
     signal: mem_pct_of_limit
     scale_out_above: 65
     scale_out_for_s: 120
@@ -47,3 +48,7 @@ prewarm:                       # scheduled pre-warming (07:30 weekdays) - also t
     at_utc: "07:30"
     set: { api: 3, worker: 3 }
     hold_s: 1800               # scale-in is suppressed for this long after pre-warming
+  - cron_weekdays: [0, 1, 2, 3, 4, 5, 6]     # nightly analysis: workers start before the 01:00 run
+    at_utc: "01:00"
+    set: { worker: 3 }
+    hold_s: 900

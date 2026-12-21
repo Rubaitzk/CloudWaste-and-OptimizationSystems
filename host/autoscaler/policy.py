@@ -68,7 +68,7 @@ def decide(replicas: int, value: float | None, cfg: dict, st: SvcState, now: flo
             return Decision("none", replicas, "pre-warm hold")
         started = st.in_since
         st.last_action_at, st.out_since, st.in_since = now, None, None
-        return Decision("in", max(lo, replicas - step),
+        return Decision("in", max(lo, replicas - int(cfg.get("scale_in_step", step))),
                         f"{cfg['signal']}={value:.2f} < {in_th:g} for >= {float(cfg['scale_in_for_s']) / c:.0f}s", started)
     return Decision("none", replicas, "within band")
 

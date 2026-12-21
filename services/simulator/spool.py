@@ -18,7 +18,8 @@ class Spool:
         return sorted(self.dir.glob("*.json.gz"))
 
     def add(self, body: bytes) -> None:
-        tmp = self.dir / f"{time.time_ns()}.tmp"
+        newest = max((int(f.name.split(".")[0]) for f in self.files()), default=0)
+        tmp = self.dir / f"{max(time.time_ns(), newest + 1)}.tmp"      # unique and in order, even if the clock has not moved
         tmp.write_bytes(body)
         tmp.rename(tmp.with_suffix(".json.gz"))          # never leave a half-written batch behind
 
