@@ -1,6 +1,7 @@
-fastapi==0.115.6
+fastapi==0.168.3
 uvicorn[standard]==0.34.0
 psycopg[binary,pool]==3.2.3
 redis==5.2.1
 prometheus-client==0.21.1
 pandas==2.2.3
+starlette==1.11.2
