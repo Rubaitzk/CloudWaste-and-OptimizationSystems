@@ -1,0 +1,22 @@
+{
+  "think_time_s": 60.0,
+  "warmup_load_s": 3.86,
+  "target_p95_s": 3,
+  "steps": [
+    {
+      "sessions": 120,
+      "browser_loads": 20,
+      "failed_loads": 0,
+      "median_s": 2.25,
+      "p95_s": 2.85,
+      "max_s": 2.99,
+      "measured_within_hold": true,
+      "background": [
+        "READY signed_in=120 failed=0",
+        "sign-in render: n=120 median=0.32s p95=1.06s max=1.80s",
+        "reload: n=358 median=0.14s p95=0.40s max=1.12s",
+        "sessions=120 failed=0"
+      ]
+    }
+  ]
+}

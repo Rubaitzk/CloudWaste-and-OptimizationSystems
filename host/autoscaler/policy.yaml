@@ -33,15 +33,17 @@ services:
     cooldown_s: 120
 
   dashboard:
-    min: 2                     # design: 2 to 30 tasks; capped at 4 on one laptop
-    max: 4
-    signal: mem_pct_of_limit
+    min: 2                     # design: 2 to 30 tasks; capped at 8 on one laptop
+    max: 8
+    signal: memory_or_sessions # memory % of limit (design), or sessions per copy: CPU, not memory, runs out first
+    sessions_per_copy: 20      # measured: 6 copies hold 120 sessions with page load p95 under 3 s
     scale_out_above: 65
     scale_out_for_s: 120
     scale_in_below: 35
     scale_in_for_s: 900
-    step: 1
-    cooldown_s: 180
+    step: 2
+    scale_in_step: 1
+    cooldown_s: 120
 
 prewarm:                       # scheduled pre-warming (07:30 weekdays) - also triggerable with --prewarm-now
   - cron_weekdays: [0, 1, 2, 3, 4]

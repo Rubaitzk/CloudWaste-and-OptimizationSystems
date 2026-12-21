@@ -4,8 +4,8 @@
     python host/autoscaler/autoscaler.py --experiment --prewarm-now
     python host/autoscaler/autoscaler.py --dry-run               # decide and log, never scale
 
-Signals (every `interval_s`): api = mean CPU of api replicas as % of the 0.5 vCPU limit and dashboard = memory % of
-limit (both `docker stats`); worker = waiting jobs in Redis / running workers. Every decision that changes something
+Signals (every `interval_s`): api = mean CPU of api replicas as % of the 0.5 vCPU limit; dashboard = the higher of memory % of
+limit and signed-in sessions per copy (open connections) against `sessions_per_copy`; worker = waiting jobs in Redis / running workers. Every decision that changes something
 (or is blocked by a bound/cool-down/kill-switch) is appended to results/scaling_events.csv. After a scale-out the
 script measures when the new capacity is serving: api = first /health answer from a new container through nginx;
 worker = new heartbeat key in Redis and first job it finishes (job_log). Create the file host/autoscaler/STOP to freeze it.
@@ -35,7 +35,8 @@ for _line in (ROOT / ".env").read_text(encoding="utf-8").splitlines() if (ROOT /
         os.environ.setdefault(_k.strip(), _v.strip())
 
 from host.autoscaler.nodes import nodes_needed  # noqa: E402
-from host.autoscaler.policy import SvcState, decide, load_policy, prewarm_due  # noqa: E402
+from host.autoscaler.policy import (SvcState, dashboard_signal, decide, established, load_policy,  # noqa: E402
+                                    prewarm_due)  # noqa: E402
 from libs import queue as Q  # noqa: E402
 
 PROJECT = os.getenv("COMPOSE_PROJECT_NAME", "cloudwaste")
@@ -59,8 +60,10 @@ def log_event(path: Path, row: dict) -> None:
 
 
 def containers(service: str) -> list[str]:
+    # oneoff=False leaves out `docker compose run` containers, which are not replicas
     out = subprocess.run(["docker", "ps", "-q", "--no-trunc", "--filter", f"label=com.docker.compose.project={PROJECT}",
-                          "--filter", f"label=com.docker.compose.service={service}"], capture_output=True, text=True).stdout
+                          "--filter", f"label=com.docker.compose.service={service}",
+                          "--filter", "label=com.docker.compose.oneoff=False"], capture_output=True, text=True).stdout
     return [x[:12] for x in out.split()]                       # container hostname = first 12 chars of the id
 
 
@@ -82,13 +85,22 @@ def docker_stats() -> dict[str, list[tuple[float, float]]]:
     return by
 
 
-def read_signals(rds, replicas: dict[str, int]) -> dict[str, float | None]:
+def dashboard_sessions() -> int:
+    total = 0
+    for cid in containers("dashboard"):
+        out = subprocess.run(["docker", "exec", cid, "cat", "/proc/net/tcp", "/proc/net/tcp6"], capture_output=True, text=True).stdout
+        total += established(out, 8501)
+    return total
+
+
+def read_signals(rds, replicas: dict[str, int], dash_cfg: dict) -> dict[str, float | None]:
     stats = docker_stats()
     sig: dict[str, float | None] = {}
     api = stats.get("api", [])
     sig["api"] = sum(c for c, _ in api) / len(api) / (CPU_LIMIT["api"] * 100) * 100 if api else None
     dash = stats.get("dashboard", [])
-    sig["dashboard"] = max(m for _, m in dash) if dash else None
+    sig["dashboard"] = (dashboard_signal(max(m for _, m in dash), dashboard_sessions(), len(dash), dash_cfg)
+                        if dash else None)
     try:
         waiting = int(rds.llen(Q.JOBS))
         sig["worker"] = waiting / max(1, replicas.get("worker", 1))
@@ -171,7 +183,7 @@ def main() -> int:
         loop_t0 = time.time()
         now_dt = datetime.now(timezone.utc)
         replicas = {svc: len(containers(svc)) for svc in pol["services"]}
-        sig = read_signals(rds, replicas)
+        sig = read_signals(rds, replicas, pol["services"]["dashboard"])
         need = nodes_needed(replicas.get("api", 0), replicas.get("worker", 0), replicas.get("dashboard", 0))
         if need != nodes:                       # modelled: one laptop has no real nodes to add
             log_event(events, {"timestamp": now_dt.isoformat(timespec="seconds"), "event": "node_model", "service": "nodes",

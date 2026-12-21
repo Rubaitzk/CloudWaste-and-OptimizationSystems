@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from host.autoscaler.policy import SvcState, decide, load_policy, prewarm_due
+from host.autoscaler.policy import SvcState, decide, load_policy, prewarm_due, dashboard_signal, established
 
 API = dict(min=2, max=6, signal="cpu", scale_out_above=60, scale_out_for_s=120, scale_in_below=30,
            scale_in_for_s=900, step=1, cooldown_s=180)
@@ -114,3 +114,19 @@ def test_scale_in_can_remove_several_idle_workers_at_once():
     assert decide(8, 0, cfg, st, 0).action == "none"
     d = decide(8, 0, cfg, st, 600)
     assert (d.action, d.new) == ("in", 5)
+
+
+def test_dashboard_signal_counts_sessions_when_memory_is_low():
+    proc = ("  sl  local_address rem_address   st\n"
+            "   0: 0300140A:2135 0200140A:9C40 01 0\n"
+            "   1: 00000000:2135 00000000:0000 0A 0\n"
+            "   2: 0300140A:D000 0400140A:1538 01 0\n")
+    assert established(proc, 8501) == 1
+    cfg = {"sessions_per_copy": 20, "scale_out_above": 65}
+    assert dashboard_signal(7.0, 120, 2, cfg) > 65      # 60 per copy: scale out
+    assert dashboard_signal(7.0, 120, 6, cfg) == 65     # 20 per copy: enough
+    assert dashboard_signal(80.0, 0, 2, cfg) == 80.0    # memory still counts
+
+
+def test_autoscaler_program_loads():
+    import host.autoscaler.autoscaler  # noqa: F401
