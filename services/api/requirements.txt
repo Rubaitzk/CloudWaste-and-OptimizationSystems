@@ -5,3 +5,5 @@ redis==5.2.1
 prometheus-client==0.21.1
 pandas==2.2.3
 starlette==1.11.2
+pyarrow==26.0.1
+minio==7.2.20

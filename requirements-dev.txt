@@ -10,3 +10,5 @@ PyYAML==6.0.3
 matplotlib==3.10.8
 prometheus-client==0.25.0
 playwright==1.49.1   # experiments/dashboard_*.py; uses installed Edge (--channel msedge) if Chromium cannot be downloaded
+pyarrow==25.0.1          # host Python 3.10; containers pin 26.x
+minio==7.2.20

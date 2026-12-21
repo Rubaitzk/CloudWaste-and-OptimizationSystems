@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 from db.migrate import run_migrations
 from economics import billing
+from libs import archive
 from libs import queue as Q
 from libs.roles import can
 from libs.security import hash_api_key, hash_password, legacy_hash_api_key
@@ -344,6 +345,17 @@ def rotate_key_self(tenant: int = Depends(tenant_from_key)):
     return {"tenant_id": tenant, "api_key": key}
 
 
+@app.post("/v1/admin/run/{job}", dependencies=[Depends(admin_only)])
+def run_scheduled_now(job: Literal["analyze", "report"]):
+    """Operator: start the nightly analysis or the monthly reports now instead of waiting for the schedule."""
+    with admin_pool.connection() as c:
+        ids = [r["id"] for r in c.execute(
+            "SELECT id FROM tenants t WHERE EXISTS (SELECT 1 FROM vms v WHERE v.tenant_id = t.id) ORDER BY id").fetchall()]
+    for tenant in ids:
+        Q.enqueue(rds, {"kind": job, "tenant_id": tenant})
+    return {"job": job, "queued": len(ids), "queued_at": time.time()}
+
+
 @app.post("/v1/users", dependencies=[Depends(require("manage"))])
 def create_user(body: UserIn, tenant: int = Depends(tenant_from_key)):
     try:
@@ -507,6 +519,11 @@ def export_tenant(tenant: int = Depends(tenant_from_key)):
     with tenant_tx(tenant) as c:
         payload = _export_zip(c, tenant)
         _audit(c, tenant, "api_key", "tenant_export", {"bytes": len(payload)})
+    if archive.enabled():
+        try:
+            archive.store(f"exports/tenant={tenant}/{datetime.now(timezone.utc):%Y%m%dT%H%M%S}.zip", payload)
+        except Exception as e:                       # the download must work even if storage is down
+            log.warning("export not stored: %s", e)
     return Response(
         content=payload, media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="cloudwaste-tenant-{tenant}.zip"'},
@@ -527,6 +544,8 @@ def delete_tenant(confirm: str = Query(...), tenant: int = Depends(tenant_from_k
     expected = rds.get(f"tenant:delete:{tenant}")
     if not expected or not secrets.compare_digest(expected, confirm):
         raise HTTPException(400, "invalid or expired confirmation token")
+    if archive.enabled():
+        archive.delete_tenant(tenant)                # stored files first: fail loudly rather than leave them
     with admin_pool.connection() as c:
         with c.transaction():
             audit_id = _audit(c, tenant, "api_key", "tenant_delete", {"tenant_id": tenant})

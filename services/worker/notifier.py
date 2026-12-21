@@ -9,7 +9,8 @@ from email.message import EmailMessage
 log = logging.getLogger("worker")
 
 
-def send_alert(subject: str, body: str, to: str | list[str] | None = None) -> str:
+def send_alert(subject: str, body: str, to: str | list[str] | None = None,
+               attachment: tuple[str, bytes] | None = None) -> str:
     host = os.getenv("SMTP_HOST", "").strip()
     if not host:
         log.warning("ALERT (log-only, SMTP not configured) subject=%s body=%s", subject, body)
@@ -26,6 +27,8 @@ def send_alert(subject: str, body: str, to: str | list[str] | None = None) -> st
     msg["From"] = sender
     msg["To"] = ", ".join(recipients)
     msg.set_content(body)
+    if attachment:
+        msg.add_attachment(attachment[1], maintype="application", subtype="pdf", filename=attachment[0])
     try:
         with smtplib.SMTP(host, port, timeout=10) as smtp:
             user = os.getenv("SMTP_USER")

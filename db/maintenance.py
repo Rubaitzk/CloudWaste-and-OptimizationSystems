@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from psycopg.rows import tuple_row
 
 RAW_RETENTION_DAYS = 30          # keep raw samples this long (default; env RAW_RETENTION_DAYS overrides in worker)
+ROLLUP_RETENTION_DAYS = 396      # hourly roll-ups kept 13 months (Assignment 2 sec. 2.2)
 PARTITION_AHEAD_DAYS = 3         # create partitions up to today + 3 days
 
 ROLLUP_DAY_SQL = """
@@ -101,7 +102,8 @@ def rollup_dirty(conn, now: datetime | None = None, limit: int = 200) -> int:
     return len(pairs)
 
 
-def drop_old_partitions(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetime | None = None) -> list[str]:
+def drop_old_partitions(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetime | None = None,
+                        archive=None) -> list[str]:
     """Detach and drop raw day partitions older than retention_days, only for days whose roll-up is recorded."""
     now = now or datetime.now(timezone.utc)
     cutoff = now.date() - timedelta(days=retention_days)
@@ -123,13 +125,15 @@ def drop_old_partitions(conn, retention_days: int = RAW_RETENTION_DAYS, now: dat
             cur.execute("SELECT 1 FROM metrics_rollup_days WHERE day = %s", (day,))
             if cur.fetchone() is None:
                 continue                       # never drop raw data that has not been rolled up yet
+        if archive:
+            archive(conn, day)             # raises on failure, so the raw data is never dropped unarchived
         conn.execute(f"ALTER TABLE metrics DETACH PARTITION {name}")
         conn.execute(f"DROP TABLE {name}")
         dropped.append(name)
     return dropped
 
 
-def run_maintenance(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetime | None = None) -> dict:
+def run_maintenance(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetime | None = None, archive=None) -> dict:
     """One maintenance pass: ensure partitions around today, roll up finished days, drop expired raw partitions."""
     now = now or datetime.now(timezone.utc)
     today = now.date()
@@ -138,5 +142,6 @@ def run_maintenance(conn, retention_days: int = RAW_RETENTION_DAYS, now: datetim
     )
     rolled = rollup_finished_days(conn, now=now)
     rollup_dirty(conn, now=now, limit=100000)
-    dropped = drop_old_partitions(conn, retention_days=retention_days, now=now)
+    dropped = drop_old_partitions(conn, retention_days=retention_days, now=now, archive=archive)
+    conn.execute("DELETE FROM metrics_hourly WHERE hour < %s", (now - timedelta(days=ROLLUP_RETENTION_DAYS),))
     return {"created_partitions": created, "rolled_days": rolled, "dropped_partitions": dropped}

@@ -24,12 +24,14 @@ from db.maintenance import RAW_RETENTION_DAYS, rollup_dirty, run_maintenance
 from db.migrate import run_migrations
 from libs import queue as Q
 from libs.simcore.whatif import simulate_whatif
+from libs import archive
 from notifier import send_alert
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 APP_DB_URL = os.getenv("APP_DATABASE_URL", DB_URL)
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 WINDOW_DAYS = int(os.getenv("WINDOW_DAYS", "30"))
+NIGHTLY_HOUR = int(os.getenv("NIGHTLY_HOUR_UTC", "1"))
 RETENTION_DAYS = int(os.getenv("RAW_RETENTION_DAYS", str(RAW_RETENTION_DAYS)))
 WORKER_PORT = int(os.getenv("WORKER_METRICS_PORT", "9100"))
 HEARTBEAT_TTL = int(os.getenv("WORKER_HEARTBEAT_TTL", "30"))
@@ -393,6 +395,49 @@ def generate_fleet(admin_pool, rds, job) -> int:
     return len(fleet)
 
 
+def run_report(pool, tenant) -> int:
+    """Scheduled monthly report: PDF of the current findings, e-mailed and stored in object storage."""
+    from libs.report import build_pdf
+    with tenant_tx(pool, tenant) as c:
+        name = c.execute("SELECT coalesce(display_name, name) AS name FROM tenants WHERE id=%s", (tenant,)).fetchone()["name"]
+        findings = c.execute("SELECT f.*, v.instance_type FROM findings f JOIN vms v ON v.tenant_id=f.tenant_id AND "
+                             "v.vm_id=f.vm_id WHERE f.tenant_id=%s", (tenant,)).fetchall()
+        recs = c.execute("SELECT * FROM recommendations WHERE tenant_id=%s", (tenant,)).fetchall()
+        alerts = c.execute("SELECT kind, severity, message FROM alerts WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 15",
+                           (tenant,)).fetchall()
+    if not findings:
+        return 0
+    pdf = build_pdf(name, findings, recs, alerts)
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    if archive.enabled():
+        archive.store(f"reports/tenant={tenant}/{month}.pdf", pdf)
+    if send_alert(f"CloudWaste monthly report {month}: {name}", "The monthly waste and savings report is attached.",
+                  attachment=(f"cloudwaste-{month}.pdf", pdf)) == "error":
+        raise RuntimeError("monthly report e-mail failed")
+    return len(findings)
+
+
+def enqueue_for_all(admin_pool, rds, kind: str) -> int:
+    """Queue one job of this kind for every tenant that has analysed data or samples."""
+    with admin_pool.connection() as c:
+        ids = [r["id"] for r in c.execute(
+            "SELECT id FROM tenants t WHERE EXISTS (SELECT 1 FROM vms v WHERE v.tenant_id = t.id) ORDER BY id").fetchall()]
+    for tenant in ids:
+        Q.enqueue(rds, {"kind": kind, "tenant_id": tenant})
+    return len(ids)
+
+
+def maybe_scheduled(admin_pool, rds, now: datetime | None = None):
+    """Nightly analysis of every tenant at 01:00 UTC; monthly reports on the first day of the month."""
+    now = now or datetime.now(timezone.utc)
+    if now.hour != NIGHTLY_HOUR:
+        return
+    if rds.set(f"nightly:{now.date().isoformat()}", 1, nx=True, ex=2 * 86400):
+        log.info("nightly analysis queued tenants=%s", enqueue_for_all(admin_pool, rds, "analyze"))
+    if now.day == 1 and rds.set(f"monthly:{now.strftime('%Y-%m')}", 1, nx=True, ex=40 * 86400):
+        log.info("monthly reports queued tenants=%s", enqueue_for_all(admin_pool, rds, "report"))
+
+
 def handle(pool, job, worker_id=None):
     kind, tenant = job["kind"], job["tenant_id"]
     t0 = time.time()
@@ -404,6 +449,8 @@ def handle(pool, job, worker_id=None):
             generate_fleet(_ADMIN["pool"], _ADMIN["rds"], job)
             n = run_analysis(pool, tenant)
             _ADMIN["rds"].set(f"signup:{tenant}", json.dumps({"stage": "ready", "pct": 100}), ex=3600)
+        elif kind == "report":
+            n = run_report(pool, tenant)
         else:
             n = run_whatif(pool, tenant, job["strategy"], job.get("config"))
     except Exception as e:
@@ -441,7 +488,10 @@ def maybe_maintenance(admin_pool, rds):
             return
         with admin_pool.connection() as c:
             with c.transaction():
-                res = run_maintenance(c, retention_days=RETENTION_DAYS)
+                res = run_maintenance(c, retention_days=RETENTION_DAYS,
+                                      archive=archive.archive_day if archive.enabled() else None)
+        if archive.enabled():
+            archive.expire(datetime.now(timezone.utc).date())
         rds.set("maint:last_day", today, ex=2 * 86400)
         log.info("maintenance done created_partitions=%s rolled_days=%s dropped_partitions=%s",
                  len(res["created_partitions"]), len(res["rolled_days"]), res["dropped_partitions"])
@@ -585,6 +635,7 @@ def main():
         while not stop.is_set():
             try:
                 maybe_maintenance(admin_pool, rds)
+                maybe_scheduled(admin_pool, rds)
                 maybe_rollup_dirty(admin_pool, rds)
                 now = time.time()
                 if now - last_reap >= REAP_INTERVAL or last_reap == 0:

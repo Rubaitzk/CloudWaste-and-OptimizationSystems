@@ -30,7 +30,7 @@ from economics import billing  # noqa: E402
 from libs import queue as Q  # noqa: E402
 from libs.roles import can  # noqa: E402
 from libs.security import hash_api_key, verify_password, verify_totp  # noqa: E402
-from report import build_pdf  # noqa: E402
+from libs.report import build_pdf  # noqa: E402
 
 ADMIN_DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 APP_DB_URL = os.getenv("APP_DATABASE_URL", ADMIN_DB_URL)

@@ -9,6 +9,9 @@ x-db-env: &db-env
   CW_APP_PASSWORD: ${CW_APP_PASSWORD:-change-me-app}
   REDIS_URL: redis://redis:6379/0
   KEY_PEPPER: ${KEY_PEPPER:-dev-pepper-change-me}
+  S3_ENDPOINT: storage:8333
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-cloudwaste}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-change-me-storage}
 
 services:
   postgres:
@@ -62,10 +65,11 @@ services:
       WORKER_REAP_INTERVAL: ${WORKER_REAP_INTERVAL:-60}
       ALERT_INTERVAL: ${ALERT_INTERVAL:-60}
       COLLECTOR_SILENT_MINUTES: ${COLLECTOR_SILENT_MINUTES:-15}
-      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_HOST: ${SMTP_HOST:-mail}
+      NIGHTLY_HOUR_UTC: ${NIGHTLY_HOUR_UTC:-1}
       SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_FROM: ${SMTP_FROM:-cloudwaste@localhost}
-      SMTP_TO: ${SMTP_TO:-}
+      SMTP_TO: ${SMTP_TO:-alerts@cloudwaste.local}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     expose: ["9100"]
@@ -122,10 +126,20 @@ services:
     depends_on: [nginx]
     # example: docker compose --profile sim run --rm simulator --tenants 3 --vms-per-tenant 40 --backfill-days 14 --tick-seconds 30 --ticks 20
 
-  mailhog:
-    image: mailhog/mailhog:v1.0.1
-    profiles: ["dev"]
-    ports: ["1025:1025", "8025:8025"]
+  mail:                          # catches the alert and report e-mails on this machine (Amazon SES in the design)
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    restart: unless-stopped
+
+  storage:                       # S3-compatible object storage (Amazon S3 in the design)
+    image: chrislusf/seaweedfs@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    command: server -s3 -dir=/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-cloudwaste}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-change-me-storage}
+    volumes: [objects:/data]
+    ports: ["127.0.0.1:8333:8333"]
+    restart: always
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
@@ -174,6 +188,7 @@ services:
 
 volumes:
   certs:
+  objects:
   pgdata:
   prometheus_data:
   grafana_data:

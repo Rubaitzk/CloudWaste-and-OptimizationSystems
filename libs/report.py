@@ -1,4 +1,4 @@
-"""PDF report generation for the dashboard (reportlab)."""
+"""PDF report (reportlab), used by the dashboard download and the monthly e-mailed report."""
 from __future__ import annotations
 
 import io
