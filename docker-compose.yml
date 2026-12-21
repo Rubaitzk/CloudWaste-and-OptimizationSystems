@@ -76,6 +76,7 @@ services:
     deploy: { resources: { limits: { cpus: "0.5", memory: 256m } } }
 
   api:
+    image: cloudwaste-api:${APP_TAG:-latest}           # tagged per release (scripts/rolling_deploy.py)
     build: { context: ., dockerfile: services/api/Dockerfile }     # repo-root context: includes db/, libs/, economics/
     environment:
       <<: *db-env
@@ -91,6 +92,7 @@ services:
     deploy: { resources: { limits: { cpus: "0.5", memory: 512m } } }      # design: 0.5 vCPU / 0.5 GB
 
   worker:
+    image: cloudwaste-worker:${APP_TAG:-latest}           # tagged per release (scripts/rolling_deploy.py)
     build: { context: ., dockerfile: services/worker/Dockerfile }   # repo-root context: includes db/, libs/
     environment:
       <<: *db-env
@@ -148,6 +150,7 @@ services:
         chown 999:999 /wal
 
   dashboard:
+    image: cloudwaste-dashboard:${APP_TAG:-latest}           # tagged per release (scripts/rolling_deploy.py)
     build: { context: ., dockerfile: services/dashboard/Dockerfile }
     environment:
       <<: *db-env

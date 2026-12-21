@@ -20,8 +20,13 @@ def enabled() -> bool:
 
 def client():
     from minio import Minio
-    c = Minio(os.environ["S3_ENDPOINT"], access_key=os.getenv("S3_ACCESS_KEY", ""),
-              secret_key=os.getenv("S3_SECRET_KEY", ""), secure=os.getenv("S3_SECURE", "0") == "1")
+    secure = os.getenv("S3_SECURE", "0") == "1"
+    if os.getenv("S3_ACCESS_KEY"):
+        c = Minio(os.environ["S3_ENDPOINT"], access_key=os.environ["S3_ACCESS_KEY"],
+                  secret_key=os.getenv("S3_SECRET_KEY", ""), secure=secure)
+    else:                                   # on AWS the task role supplies the credentials; no stored keys
+        from minio.credentials import IamAwsProvider
+        c = Minio(os.environ["S3_ENDPOINT"], credentials=IamAwsProvider(), secure=secure, region=os.getenv("AWS_REGION"))
     if not c.bucket_exists(BUCKET):
         c.make_bucket(BUCKET)
     return c
