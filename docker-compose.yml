@@ -8,6 +8,7 @@ x-db-env: &db-env
   APP_DATABASE_URL: postgresql://cw_app:${CW_APP_PASSWORD:-change-me-app}@postgres:5432/${POSTGRES_DB}
   CW_APP_PASSWORD: ${CW_APP_PASSWORD:-change-me-app}
   REDIS_URL: redis://redis:6379/0
+  KEY_PEPPER: ${KEY_PEPPER:-dev-pepper-change-me}
 
 services:
   postgres:

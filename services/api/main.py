@@ -7,7 +7,6 @@ rate-limit counters and deletion confirmation tokens.
 from __future__ import annotations
 
 import csv
-import hashlib
 import io
 import json
 import logging
@@ -34,7 +33,7 @@ from db.migrate import run_migrations
 from economics import billing
 from libs import queue as Q
 from libs.roles import can
-from libs.security import hash_password
+from libs.security import hash_api_key, hash_password, legacy_hash_api_key
 
 DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 APP_DB_URL = os.getenv("APP_DATABASE_URL", DB_URL)
@@ -46,6 +45,9 @@ HOST = socket.gethostname()
 RATE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MINUTE", "600"))
 MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "2000000"))
 DELETE_TOKEN_TTL = 300
+KEY_MAX_AGE_DAYS = int(os.getenv("KEY_MAX_AGE_DAYS", "90"))   # Assignment 2 Table 5: rotate every 90 days
+KEY_WARN_DAYS = 14
+MFA_REQUIRED = os.getenv("MFA_REQUIRED_FOR_ADMINS", "1") != "0"
 
 logging.basicConfig(level=logging.INFO, format='{"t":"%(asctime)s","lvl":"%(levelname)s","host":"' + HOST + '","msg":"%(message)s"}')
 log = logging.getLogger("api")
@@ -86,7 +88,7 @@ app = FastAPI(title="Cloud Resource Waste Detection API", version=VERSION, lifes
 
 # ---------- helpers ----------
 def _hash(key: str) -> str:
-    return hashlib.sha256(key.encode()).hexdigest()
+    return hash_api_key(key)
 
 
 @contextmanager
@@ -116,15 +118,29 @@ def _check_rate_limit(tenant: int) -> None:
         raise HTTPException(status_code=429, detail="rate limit exceeded", headers={"Retry-After": "60"})
 
 
+def find_tenant_by_key(c, key: str) -> Optional[dict]:
+    """Tenant row for an API key, upgrading a pre-0008 unkeyed hash on first use."""
+    cols = "id, name, plan, timezone, extract(epoch FROM now() - api_key_created_at) / 86400 AS key_age_days"
+    row = c.execute(f"SELECT {cols} FROM tenants WHERE api_key_hash = %s", (_hash(key),)).fetchone()
+    if row:
+        return row
+    row = c.execute(f"SELECT {cols} FROM tenants WHERE api_key_hash = %s", (legacy_hash_api_key(key),)).fetchone()
+    if row:
+        c.execute("UPDATE tenants SET api_key_hash = %s WHERE id = %s", (_hash(key), row["id"]))
+    return row
+
+
 def _lookup_key(x_api_key: str) -> dict:
     h = _hash(x_api_key)
     hit = _key_cache.get(h)
     if hit and time.monotonic() - hit[0] < KEY_CACHE_TTL:
         return hit[1]
     with admin_pool.connection() as c:
-        row = c.execute("SELECT id, name, plan, timezone FROM tenants WHERE api_key_hash = %s", (h,)).fetchone()
+        row = find_tenant_by_key(c, x_api_key)
     if not row:
         raise HTTPException(401, "invalid API key")
+    if row["key_age_days"] > KEY_MAX_AGE_DAYS:
+        raise HTTPException(401, f"API key expired after {KEY_MAX_AGE_DAYS} days; rotate it")
     _key_cache[h] = (time.monotonic(), row)
     return row
 
@@ -132,14 +148,16 @@ def _lookup_key(x_api_key: str) -> dict:
 SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "43200"))     # web app sign-in lasts 12 h
 
 
-def new_session(tenant_id: int, username: str, role: str) -> str:
+def new_session(tenant_id: int, username: str, role: str, mfa: bool = False) -> str:
     token = "cws_" + secrets.token_urlsafe(32)
-    rds.set(f"session:{_hash(token)}", json.dumps({"tenant_id": tenant_id, "username": username, "role": role}),
+    rds.set(f"session:{_hash(token)}",
+            json.dumps({"tenant_id": tenant_id, "username": username, "role": role, "mfa": mfa, "session": True}),
             ex=SESSION_TTL)
     return token
 
 
-def principal(x_api_key: Optional[str] = Header(None), authorization: Optional[str] = Header(None)) -> dict:
+def principal(response: Response, x_api_key: Optional[str] = Header(None),
+              authorization: Optional[str] = Header(None)) -> dict:
     """Who is calling: a tenant API key (acts as tenant admin) or a web session token (`Authorization: Bearer`)."""
     if authorization and authorization.lower().startswith("bearer "):
         raw = rds.get(f"session:{_hash(authorization[7:].strip())}")
@@ -149,6 +167,9 @@ def principal(x_api_key: Optional[str] = Header(None), authorization: Optional[s
     elif x_api_key:
         row = _lookup_key(x_api_key)
         who = {"tenant_id": row["id"], "username": row["name"], "role": "admin"}
+        days_left = KEY_MAX_AGE_DAYS - float(row["key_age_days"])
+        if days_left <= KEY_WARN_DAYS:
+            response.headers["X-Key-Expires-Days"] = str(int(days_left))
     else:
         raise HTTPException(401, "missing credentials")
     _check_rate_limit(who["tenant_id"])
@@ -164,6 +185,9 @@ def require(action: str):
     def dep(who: dict = Depends(principal)) -> dict:
         if not can(who["role"], action):
             raise HTTPException(403, f"role '{who['role']}' may not {action}")
+        # people who can manage a company must have two-step sign-in; collector API keys are machines
+        if action == "manage" and MFA_REQUIRED and who.get("session") and not who.get("mfa"):
+            raise HTTPException(403, "turn on two-step sign-in (Settings) before managing the company")
         return who
     return dep
 
@@ -289,7 +313,7 @@ def create_tenant(name: str, timezone_name: str = Query("UTC", alias="timezone")
     with admin_pool.connection() as c:
         row = c.execute(
             "INSERT INTO tenants(name, api_key_hash, timezone, plan) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (name) DO UPDATE SET api_key_hash = EXCLUDED.api_key_hash, "
+            "ON CONFLICT (name) DO UPDATE SET api_key_hash = EXCLUDED.api_key_hash, api_key_created_at = now(), "
             "timezone = EXCLUDED.timezone, plan = EXCLUDED.plan RETURNING id, name, plan, timezone",
             (name, _hash(key), timezone_name, plan),
         ).fetchone()
@@ -302,7 +326,7 @@ def create_tenant(name: str, timezone_name: str = Query("UTC", alias="timezone")
 def rotate_key_admin(tenant_id: int):
     key = "cw_" + secrets.token_urlsafe(24)
     with admin_pool.connection() as c:
-        row = c.execute("UPDATE tenants SET api_key_hash=%s WHERE id=%s RETURNING id", (_hash(key), tenant_id)).fetchone()
+        row = c.execute("UPDATE tenants SET api_key_hash=%s, api_key_created_at=now() WHERE id=%s RETURNING id", (_hash(key), tenant_id)).fetchone()
         if not row:
             raise HTTPException(404, "tenant not found")
         _audit(c, tenant_id, "admin", "key_rotate", {"via": "admin"})
@@ -314,7 +338,7 @@ def rotate_key_admin(tenant_id: int):
 def rotate_key_self(tenant: int = Depends(tenant_from_key)):
     key = "cw_" + secrets.token_urlsafe(24)
     with tenant_tx(tenant) as c:
-        c.execute("UPDATE tenants SET api_key_hash=%s WHERE id=%s", (_hash(key), tenant))
+        c.execute("UPDATE tenants SET api_key_hash=%s, api_key_created_at=now() WHERE id=%s", (_hash(key), tenant))
         _audit(c, tenant, "api_key", "key_rotate", {"via": "tenant"})
     _key_cache.clear()
     return {"tenant_id": tenant, "api_key": key}

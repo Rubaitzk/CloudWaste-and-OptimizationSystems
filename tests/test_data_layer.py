@@ -56,7 +56,7 @@ def test_migrations_recorded_and_idempotent(test_db_url):
     with psycopg.connect(test_db_url) as c:
         versions = [r[0] for r in c.execute("SELECT version FROM schema_migrations ORDER BY 1").fetchall()]
     assert versions == ["0001_init", "0002_metrics_partitioned", "0003_metrics_hourly", "0004_stage2_model_whatif", "0005_stage3_4_operations",
-                        "0006_job_ids_rollup_dirty", "0007_web_app"]
+                        "0006_job_ids_rollup_dirty", "0007_web_app", "0008_security"]
     assert run_migrations(test_db_url) == []          # second call applies nothing
 
 

@@ -50,13 +50,16 @@ function SignIn() {
   const nav = useNavigate();
   const [ident, setIdent] = useState("");
   const [pw, setPw] = useState("");
+  const [code, setCode] = useState("");
+  const [needCode, setNeedCode] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      const me = await api.post<Me & { token: string }>("/v1/auth/login", { identifier: ident, password: pw });
+      const me = await api.post<Me & { token: string; mfa_required?: boolean }>("/v1/auth/login", { identifier: ident, password: pw, code });
+      if (me.mfa_required) { setNeedCode(true); return; }
       signIn(me); nav("/overview");
     } catch (x) { setErr(x); } finally { setBusy(false); }
   };
@@ -68,7 +71,11 @@ function SignIn() {
       <div className="field"><label htmlFor="pw">Password</label>
         <input id="pw" type="password" className="input" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         <span className="hint">Leave empty when you sign in with an API key (cw_...).</span></div>
-      {err != null && <ErrorNote error={err instanceof ApiError && err.status === 401 ? "That username and password do not match." : err} />}
+      {needCode && (
+        <div className="field"><label htmlFor="code">Six-digit code from your authenticator app</label>
+          <input id="code" className="input" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required autoFocus /></div>
+      )}
+      {err != null && <ErrorNote error={err instanceof ApiError && err.status === 401 && !needCode ? "That username and password do not match." : err} />}
       <Button variant="primary" type="submit" busy={busy}>Sign in</Button>
     </form>
   );

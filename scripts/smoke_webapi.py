@@ -15,6 +15,8 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from libs.security import totp  # noqa: E402
 for _line in (ROOT / ".env").read_text(encoding="utf-8").splitlines() if (ROOT / ".env").exists() else []:
     _line = _line.strip()
     if _line and not _line.startswith("#") and "=" in _line:
@@ -37,6 +39,14 @@ def main() -> int:
     me = r.json()
     s.headers["Authorization"] = f"Bearer {me['token']}"
     print("signup", {k: me[k] for k in ("tenant_id", "tenant", "plan", "role")})
+    # managing (users, keys, delete) is refused until two-step sign-in is on
+    refused = s.post(f"{API}/v1/tenant/rotate-key").status_code
+    secret = s.post(f"{API}/v1/auth/mfa/setup").json()["secret"]
+    s.post(f"{API}/v1/auth/mfa/enable", json={"code": totp(secret)}).raise_for_status()
+    again = requests.post(f"{API}/v1/auth/login", json={"identifier": user, "password": "smoke-pass-123"}).json()
+    print("two-step sign-in", {"manage_before": refused, "login_without_code": again})
+    if refused != 403 or not again.get("mfa_required"):
+        return 1
     while True:
         st = s.get(f"{API}/v1/signup/status").json()
         print(f"  {time.time() - t0:5.1f}s {st}")

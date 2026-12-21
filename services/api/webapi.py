@@ -20,7 +20,7 @@ import main as M
 from economics import billing
 from libs import analysis as A
 from libs import queue as Q
-from libs.security import hash_password, verify_password
+from libs.security import hash_password, new_totp_secret, otpauth_uri, verify_password, verify_totp
 
 router = APIRouter(prefix="/v1")
 PRICES_FILE = Path(__file__).resolve().parent / "economics" / "aws_ec2_prices_us-east-1.json"
@@ -45,6 +45,12 @@ threading.Thread(target=_api_heartbeat, daemon=True).start()
 class LoginIn(BaseModel):
     identifier: str = Field(min_length=1, max_length=200)
     password: str = Field("", max_length=200)
+    code: str = Field("", max_length=10)
+
+
+def _code_once(username: str, secret: str, code: str) -> bool:
+    """A correct code is accepted once only, so an observed code cannot be replayed."""
+    return verify_totp(secret, code) and bool(M.rds.set(f"mfa:used:{username}:{code.strip()}", 1, nx=True, ex=90))
 
 
 def _me(tenant_id: int, username: str, role: str) -> dict:
@@ -58,19 +64,27 @@ def _me(tenant_id: int, username: str, role: str) -> dict:
 @router.post("/auth/login")
 def login(body: LoginIn):
     ident = body.identifier.strip()
+    mfa = False
     with M.admin_pool.connection() as c:
         if ident.startswith("cw_"):
-            row = c.execute("SELECT id, name FROM tenants WHERE api_key_hash=%s", (M._hash(ident),)).fetchone()
-            if not row:
+            row = M.find_tenant_by_key(c, ident)
+            if not row or row["key_age_days"] > M.KEY_MAX_AGE_DAYS:
                 raise HTTPException(401, "invalid credentials")
             who = (row["id"], row["name"], "admin")
         else:
-            row = c.execute("SELECT tenant_id, username, role, password_hash FROM users WHERE username=%s", (ident,)).fetchone()
+            row = c.execute("SELECT tenant_id, username, role, password_hash, totp_secret, totp_enabled "
+                            "FROM users WHERE username=%s", (ident,)).fetchone()
             if not row or not verify_password(body.password, row["password_hash"]):
                 raise HTTPException(401, "invalid credentials")
+            if row["totp_enabled"]:
+                if not body.code:
+                    return {"mfa_required": True}
+                if not _code_once(row["username"], row["totp_secret"], body.code):
+                    raise HTTPException(401, "wrong or already used code")
+                mfa = True
             who = (row["tenant_id"], row["username"], row["role"])
         M._audit(c, who[0], who[1], "login", {"via": "web"})
-    return {"token": M.new_session(*who), **_me(*who)}
+    return {"token": M.new_session(*who, mfa=mfa), **_me(*who), "mfa_enabled": mfa}
 
 
 @router.post("/auth/logout")
@@ -83,7 +97,43 @@ def logout(request: Request):
 
 @router.get("/me")
 def me(who: dict = Depends(M.principal)):
-    return _me(who["tenant_id"], who["username"], who["role"])
+    return {**_me(who["tenant_id"], who["username"], who["role"]), "mfa_enabled": bool(who.get("mfa"))}
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=10)
+
+
+def _signed_in_user(who: dict) -> str:
+    if not who.get("session"):
+        raise HTTPException(400, "two-step sign-in belongs to a user account, not an API key")
+    return who["username"]
+
+
+@router.post("/auth/mfa/setup")
+def mfa_setup(who: dict = Depends(M.principal)):
+    username, secret = _signed_in_user(who), new_totp_secret()
+    with M.admin_pool.connection() as c:
+        row = c.execute("UPDATE users SET totp_secret=%s WHERE username=%s AND tenant_id=%s AND NOT totp_enabled RETURNING id",
+                        (secret, username, who["tenant_id"])).fetchone()
+    if not row:
+        raise HTTPException(409, "two-step sign-in is already on for this user")
+    return {"secret": secret, "otpauth_uri": otpauth_uri(secret, username)}
+
+
+@router.post("/auth/mfa/enable")
+def mfa_enable(body: CodeIn, request: Request, who: dict = Depends(M.principal)):
+    username = _signed_in_user(who)
+    with M.admin_pool.connection() as c:
+        row = c.execute("SELECT totp_secret FROM users WHERE username=%s AND tenant_id=%s",
+                        (username, who["tenant_id"])).fetchone()
+        if not row or not row["totp_secret"] or not _code_once(username, row["totp_secret"], body.code):
+            raise HTTPException(400, "that code does not match")
+        c.execute("UPDATE users SET totp_enabled=true WHERE username=%s AND tenant_id=%s", (username, who["tenant_id"]))
+        M._audit(c, who["tenant_id"], username, "mfa_enable", {})
+    token = request.headers.get("authorization", "")[7:].strip()
+    M.rds.set(f"session:{M._hash(token)}", json.dumps({**who, "mfa": True}), keepttl=True)
+    return {"mfa_enabled": True}
 
 
 # ---------- self-service sign-up ----------

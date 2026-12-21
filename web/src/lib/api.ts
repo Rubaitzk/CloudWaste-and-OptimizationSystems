@@ -47,7 +47,7 @@ export const api = {
 };
 
 // ---------- types (subset of the API responses the app reads) ----------
-export type Me = { tenant_id: number; tenant: string; tenant_slug: string; plan: string; timezone: string; username: string; role: string; token?: string; api_key?: string };
+export type Me = { tenant_id: number; tenant: string; tenant_slug: string; plan: string; timezone: string; username: string; role: string; token?: string; api_key?: string; mfa_enabled?: boolean };
 export type PlanSummary = { cost_before: number; cost_after: number; saving: number; saving_pct: number; risk_pct: number; vms_changed: number; vms_scheduled: number; vms: number };
 export type Overview = {
   monthly_spend: number; waste_cost: number; open_alerts: number; last_ingest_at: string | null; last_analysis_at: string | null;

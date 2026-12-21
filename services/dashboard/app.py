@@ -29,7 +29,7 @@ if (ROOT / ".env").exists():
 from economics import billing  # noqa: E402
 from libs import queue as Q  # noqa: E402
 from libs.roles import can  # noqa: E402
-from libs.security import verify_password  # noqa: E402
+from libs.security import hash_api_key, verify_password, verify_totp  # noqa: E402
 from report import build_pdf  # noqa: E402
 
 ADMIN_DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
@@ -85,23 +85,23 @@ def _csv(tenant_id: int, kind: str, df: pd.DataFrame) -> str:
     return df.to_csv(index=False)
 
 
-def authenticate(identifier: str, password: str) -> dict | None:
+def authenticate(identifier: str, password: str, code: str = "") -> dict | None:
     identifier = identifier.strip()
     if not identifier:
         return None
     with _admin_conn() as c:
         if identifier.startswith("cw_"):
-            row = c.execute("SELECT id, name, plan, timezone FROM tenants WHERE api_key_hash=%s", (_hash(identifier),)).fetchone()
+            row = c.execute("SELECT id, name, plan, timezone FROM tenants WHERE api_key_hash=%s", (hash_api_key(identifier),)).fetchone()
             if row:
                 return {"tenant_id": row["id"], "tenant_name": row["name"], "username": row["name"], "role": "admin", "api_key": identifier}
             return None
         if not password:
             return None
         row = c.execute(
-            "SELECT u.tenant_id, u.username, u.role, u.password_hash, t.name AS tenant_name "
+            "SELECT u.tenant_id, u.username, u.role, u.password_hash, u.totp_secret, u.totp_enabled, t.name AS tenant_name "
             "FROM users u JOIN tenants t ON t.id = u.tenant_id WHERE u.username=%s", (identifier,)
         ).fetchone()
-    if row and verify_password(password, row["password_hash"]):
+    if row and verify_password(password, row["password_hash"]) and (not row["totp_enabled"] or verify_totp(row["totp_secret"], code)):
         return {"tenant_id": row["tenant_id"], "tenant_name": row["tenant_name"], "username": row["username"], "role": row["role"]}
     return None
 
@@ -112,9 +112,10 @@ def login_screen():
     with st.form("login"):
         ident = st.text_input("API key or username")
         pw = st.text_input("Password (leave blank when using an API key)", type="password")
+        code = st.text_input("Six-digit code (only if two-step sign-in is on)")
         submitted = st.form_submit_button("Sign in")
     if submitted:
-        auth = authenticate(ident, pw)
+        auth = authenticate(ident, pw, code)
         if auth:
             st.session_state.auth = auth
             st.rerun()
