@@ -1,7 +1,7 @@
 """Workload generator + collector agent.
 Creates tenants, builds a fleet of VMs (4 instance sizes x 4 workload profiles), back-fills history, then sends live 5-minute
 batches (time can be compressed with --tick-seconds). One batch per tenant per tick, with random jitter (burst smoothing)."""
-import argparse, os, random, sys, time
+import argparse, gzip, hashlib, json, os, random, sys, time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import requests
@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import libs.simcore as simcore
+from spool import Spool
 
 API = os.getenv("API_URL", "http://localhost:8080")
 ADMIN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")
@@ -25,17 +26,29 @@ def sample(vm, ts, rnd=None):
     return simcore.sample(vm, ts, rnd)
 
 
-def post(session, key, vms, samples, retries=5):
-    body = {"vms": vms, "samples": samples}
-    for a in range(retries):
-        try:
-            r = session.post(f"{API}/v1/ingest", json=body, headers={"X-API-Key": key}, timeout=60)
-            if r.status_code == 200:
-                return r
-        except requests.RequestException:
-            pass
-        time.sleep(min(2 ** a, 10))                  # retry buffer behaviour (design: keep unsent batches, de-dup by key)
-    raise RuntimeError("could not deliver batch")
+SPOOL_DIR = Path(os.getenv("SPOOL_DIR", "/tmp/cloudwaste-spool"))
+
+
+def _send(session, key, body: bytes) -> bool:
+    """One delivery attempt. False = keep the batch and try later; a batch the service rejects as invalid is dropped."""
+    try:
+        r = session.post(f"{API}/v1/ingest", data=body, timeout=60,
+                         headers={"X-API-Key": key, "Content-Type": "application/json", "Content-Encoding": "gzip"})
+    except requests.RequestException:
+        return False
+    if r.status_code in (400, 413, 422):
+        print(f"batch rejected ({r.status_code}): {r.text[:200]}", flush=True)
+        return True
+    return r.status_code == 200
+
+
+def post(session, key, vms, samples) -> None:
+    """Send a gzip-compressed batch; whatever cannot be delivered waits in the on-disk buffer."""
+    spool = Spool(SPOOL_DIR / hashlib.sha256(key.encode()).hexdigest()[:12])
+    body = gzip.compress(json.dumps({"vms": vms, "samples": samples}).encode())
+    spool.flush(lambda b: _send(session, key, b))
+    if spool.files() or not _send(session, key, body):
+        spool.add(body)
 
 
 def main():
@@ -76,8 +89,11 @@ def main():
     while a.ticks == 0 or n < a.ticks:
         t0 = time.time()
         ts = datetime.now(timezone.utc).replace(microsecond=0)
-        for key, fleet, rnd in tenants:
-            time.sleep(rnd.uniform(0, min(2, a.tick_seconds / 10)))      # jitter
+        # each collector waits a random 0-60 s before sending (scaled down when time is compressed)
+        offsets = sorted((rnd.uniform(0, min(60, a.tick_seconds / 5)), i) for i, (_, _, rnd) in enumerate(tenants))
+        for offset, i in offsets:
+            key, fleet, rnd = tenants[i]
+            time.sleep(max(0, t0 + offset - time.time()))
             samples = [{"vm_id": vm["vm_id"], "ts": ts.isoformat(), "cpu": smp[0], "mem": smp[1]}
                        for vm in fleet for smp in [simcore.sample(vm, ts)]]
             post(s, key, [], samples)

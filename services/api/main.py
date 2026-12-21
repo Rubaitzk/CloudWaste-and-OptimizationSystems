@@ -14,19 +14,21 @@ import os
 import secrets
 import socket
 import time
+import zlib
 import zipfile
 from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from typing import Literal, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import psycopg
 import redis
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 from pydantic import BaseModel, Field
 
 from db.migrate import run_migrations
@@ -73,9 +75,11 @@ DB_POOL_CONNECTIONS = Gauge("cloudwaste_db_pool_connections", "Application DB po
 async def lifespan(app: FastAPI):
     global admin_pool, app_pool, rds
     applied = run_migrations(DB_URL)
-    admin_pool = ConnectionPool(DB_URL, min_size=1, max_size=6, kwargs={"row_factory": dict_row}, open=False)
+    admin_pool = ConnectionPool(DB_URL, min_size=1, max_size=6, kwargs={"row_factory": dict_row}, open=False,
+                                check=ConnectionPool.check_connection)
     admin_pool.open(wait=True, timeout=60)
-    app_pool = ConnectionPool(APP_DB_URL, min_size=1, max_size=10, kwargs={"row_factory": dict_row}, open=False)
+    app_pool = ConnectionPool(APP_DB_URL, min_size=1, max_size=10, kwargs={"row_factory": dict_row}, open=False,
+                              check=ConnectionPool.check_connection)
     app_pool.open(wait=True, timeout=60)
     rds = redis.Redis.from_url(REDIS_URL, decode_responses=True)
     log.info("api started version=%s migrations_applied=%s", VERSION, applied)
@@ -230,6 +234,52 @@ async def limits_and_metrics(request: Request, call_next):
     return response
 
 
+def db_retry(work, attempts: int = 10, delay: float = 0.5):
+    """Run a database action again if the connection drops, so a restart or failover delays a request instead of failing it.
+    Only for actions that are safe to repeat."""
+    for attempt in range(attempts):
+        try:
+            return work()
+        except (psycopg.OperationalError, PoolTimeout):
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
+class GzipRequest:
+    """Accept `Content-Encoding: gzip` request bodies (collector batches), with the same size limit after unpacking."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or dict(scope["headers"]).get(b"content-encoding") != b"gzip":
+            return await self.app(scope, receive, send)
+        chunks, size, more = [], 0, True
+        while more:
+            message = await receive()
+            chunks.append(message.get("body", b""))
+            size += len(chunks[-1])
+            more = message.get("more_body", False) and size <= MAX_REQUEST_BYTES
+        unpack = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        try:
+            body = unpack.decompress(b"".join(chunks), MAX_REQUEST_BYTES + 1)
+        except zlib.error:
+            return await JSONResponse({"detail": "bad gzip body"}, status_code=400)(scope, receive, send)
+        if size > MAX_REQUEST_BYTES or len(body) > MAX_REQUEST_BYTES:
+            return await JSONResponse({"detail": "request too large"}, status_code=413)(scope, receive, send)
+        headers = [(k, v) for k, v in scope["headers"] if k not in (b"content-encoding", b"content-length")]
+        headers.append((b"content-length", str(len(body)).encode()))
+
+        async def replay():
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        return await self.app({**scope, "headers": headers}, replay, send)
+
+
+app.add_middleware(GzipRequest)
+
+
 # ---------- models ----------
 class VmIn(BaseModel):
     vm_id: str
@@ -276,9 +326,12 @@ def enqueue(job: dict, throttle_tenant: Optional[int] = None) -> bool:
 # ---------- endpoints ----------
 @app.get("/health")
 def health():
-    try:
-        with admin_pool.connection() as c:
+    def ping_db():
+        with admin_pool.connection(timeout=2) as c:
             c.execute("SELECT 1")
+
+    try:
+        db_retry(ping_db)
         rds.ping()
     except Exception as e:
         raise HTTPException(503, f"unhealthy: {e}")
@@ -376,7 +429,7 @@ def create_user(body: UserIn, tenant: int = Depends(tenant_from_key)):
 @app.post("/v1/ingest")
 def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
     t0 = time.time()
-    try:
+    def write():
         with tenant_tx(tenant) as c:
             if body.vms:
                 c.cursor().executemany(
@@ -404,6 +457,9 @@ def ingest(body: IngestIn, tenant: int = Depends(tenant_from_key)):
                 (tenant, [x.ts for x in s]))
             c.execute("INSERT INTO usage_events(tenant_id,kind,qty) VALUES (%s,'samples',%s)", (tenant, len(s)))
             c.execute("UPDATE tenants SET last_ingest_at = now() WHERE id = %s", (tenant,))
+
+    try:
+        db_retry(write)
     except HTTPException:
         raise
     except Exception as e:

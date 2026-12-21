@@ -35,6 +35,7 @@ from libs.report import build_pdf  # noqa: E402
 ADMIN_DB_URL = os.getenv("DATABASE_URL", "postgresql://cloudwaste:change-me@localhost:5432/cloudwaste")
 APP_DB_URL = os.getenv("APP_DATABASE_URL", ADMIN_DB_URL)
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+READ_DB_URL = os.getenv("READ_DATABASE_URL", APP_DB_URL)   # standby copy
 
 st.set_page_config(page_title="CloudWaste Detector", layout="wide")
 
@@ -49,7 +50,11 @@ def _admin_conn():
 
 @st.cache_data(ttl=10, show_spinner=False)
 def q(tenant_id: int, sql: str, params: tuple = ()) -> pd.DataFrame:
-    with psycopg.connect(APP_DB_URL, row_factory=dict_row) as c:
+    try:
+        conn = psycopg.connect(READ_DB_URL, row_factory=dict_row, connect_timeout=2)
+    except psycopg.OperationalError:          # standby down: read from the primary
+        conn = psycopg.connect(APP_DB_URL, row_factory=dict_row)
+    with conn as c:
         with c.transaction():
             c.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
             cur = c.execute(sql, params)

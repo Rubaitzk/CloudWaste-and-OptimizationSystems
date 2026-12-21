@@ -4,9 +4,10 @@
 # Run:   cp .env.example .env && docker compose up -d --build
 # Scale: docker compose up -d --scale api=3 --scale worker=4
 x-db-env: &db-env
-  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-  APP_DATABASE_URL: postgresql://cw_app:${CW_APP_PASSWORD:-change-me-app}@postgres:5432/${POSTGRES_DB}
+  DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432,postgres-replica:5432/${POSTGRES_DB}?target_session_attrs=read-write&connect_timeout=2
+  APP_DATABASE_URL: postgresql://cw_app:${CW_APP_PASSWORD:-change-me-app}@postgres:5432,postgres-replica:5432/${POSTGRES_DB}?target_session_attrs=read-write&connect_timeout=2
   CW_APP_PASSWORD: ${CW_APP_PASSWORD:-change-me-app}
+  REPL_PASSWORD: ${REPL_PASSWORD:-change-me-repl}
   REDIS_URL: redis://redis:6379/0
   KEY_PEPPER: ${KEY_PEPPER:-dev-pepper-change-me}
   S3_ENDPOINT: storage:8333
@@ -20,7 +21,26 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - wal:/wal                                         # archived WAL and base backups (point-in-time recovery)
+      - ./infra/postgres/pg_hba.conf:/etc/cw/pg_hba.conf:ro
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/cw/pg_hba.conf
+      - -c
+      - wal_level=replica
+      - -c
+      - wal_keep_size=256MB
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60                               # at most 60 s of changes not yet archived
+      - -c
+      - archive_command=test -f /wal/%f.gz || (gzip -1 < %p > /wal/%f.tmp && mv /wal/%f.tmp /wal/%f.gz)
+    depends_on:
+      certgen: { condition: service_completed_successfully }
     ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]     # localhost only: host-run tools/tests connect directly
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
@@ -30,6 +50,24 @@ services:
     restart: always
     stop_grace_period: 30s
     deploy: { resources: { limits: { cpus: "2.0", memory: 2g } } }   # ~ "db.m5.large" share
+
+  postgres-replica:                                      # standby + read replica (RDS Multi-AZ / replica in the design)
+    image: postgres:16
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      REPL_PASSWORD: ${REPL_PASSWORD:-change-me-repl}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgreplica:/var/lib/postgresql/data
+      - wal:/wal
+      - ./infra/postgres/pg_hba.conf:/etc/cw/pg_hba.conf:ro
+      - ./infra/postgres/replica.sh:/replica.sh:ro
+    entrypoint: ["sh", "/replica.sh"]
+    ports: ["127.0.0.1:${REPLICA_PORT:-5442}:5432"]
+    depends_on: { api: { condition: service_healthy } }   # the API creates the replication login
+    restart: always
+    deploy: { resources: { limits: { cpus: "1.0", memory: 1g } } }
 
   redis:
     image: redis:7-alpine
@@ -98,18 +136,21 @@ services:
 
   certgen:                       # one-off: self-signed certificate for HTTPS on this machine (kept in a volume)
     image: python:3.12-slim
-    volumes: [certs:/certs]
+    volumes: [certs:/certs, wal:/wal]
     command:
       - sh
       - -c
       - >
         test -f /certs/server.crt || openssl req -x509 -newkey rsa:2048 -nodes -days 365
         -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1
-        -keyout /certs/server.key -out /certs/server.crt
+        -keyout /certs/server.key -out /certs/server.crt;
+        chown 999:999 /wal
 
   dashboard:
     build: { context: ., dockerfile: services/dashboard/Dockerfile }
-    environment: *db-env
+    environment:
+      <<: *db-env
+      READ_DATABASE_URL: postgresql://cw_app:${CW_APP_PASSWORD:-change-me-app}@postgres-replica:5432/${POSTGRES_DB}
     ports: ["8501:8501"]
     depends_on: { postgres: { condition: service_healthy }, api: { condition: service_started } }
     restart: always
@@ -123,6 +164,8 @@ services:
     environment:
       API_URL: http://nginx
       ADMIN_TOKEN: ${ADMIN_TOKEN}
+      SPOOL_DIR: /spool
+    volumes: [spool:/spool]                              # unsent batches survive a collector restart
     depends_on: [nginx]
     # example: docker compose --profile sim run --rm simulator --tenants 3 --vms-per-tenant 40 --backfill-days 14 --tick-seconds 30 --ticks 20
 
@@ -189,6 +232,9 @@ services:
 volumes:
   certs:
   objects:
+  pgreplica:
+  spool:
+  wal:
   pgdata:
   prometheus_data:
   grafana_data:
