@@ -90,7 +90,8 @@ services:
     depends_on: { postgres: { condition: service_healthy }, api: { condition: service_started } }
     restart: always
     stop_grace_period: 20s
-    deploy: { resources: { limits: { cpus: "0.25", memory: 2g } } }       # design: 0.25 vCPU / 2 GB
+    deploy: { resources: { limits: { cpus: "0.5", memory: 2g } } }        # design: 0.25 vCPU; raised to 0.5 after measuring page load (docs/EXPERIMENT_RESULTS.md section 4)
+
 
   simulator:
     build: { context: ., dockerfile: services/simulator/Dockerfile }

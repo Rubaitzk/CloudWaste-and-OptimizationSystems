@@ -40,7 +40,7 @@ from libs import queue as Q  # noqa: E402
 PROJECT = os.getenv("COMPOSE_PROJECT_NAME", "cloudwaste")
 API_URL = os.getenv("API_URL", f"http://localhost:{os.getenv('API_PORT', '8080')}")
 REDIS_URL = f"redis://127.0.0.1:{os.getenv('REDIS_PORT', '6379')}/0"
-CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.25}       # keep in sync with docker-compose.yml
+CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.5}       # keep in sync with docker-compose.yml
 FIELDS = ["timestamp", "event", "service", "signal", "value", "old", "new", "reason", "breach_started",
           "seconds_breach_to_decision", "seconds_to_serving", "mode"]
 _csv_lock = threading.Lock()

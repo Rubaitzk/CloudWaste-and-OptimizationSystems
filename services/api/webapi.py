@@ -348,7 +348,7 @@ ARCHITECTURE = [
     {"id": "postgres", "name": "Database", "role": "Samples (daily partitions), roll-ups, findings; row-level security per tenant.",
      "aws": "RDS PostgreSQL, Multi-AZ", "runs_as": "PostgreSQL 16 container (single node)", "limits": "2 vCPU / 2 GB"},
     {"id": "web", "name": "Web app + dashboard", "role": "Customer workspace, under-the-hood views; Streamlit original on :8501.",
-     "aws": "ECS dashboard service behind the ALB", "runs_as": "React app (nginx) + Streamlit container", "limits": "dashboard 0.25 vCPU / 2 GB"},
+     "aws": "ECS dashboard service behind the ALB", "runs_as": "React app (nginx) + Streamlit container", "limits": "dashboard 0.5 vCPU / 2 GB"},
     {"id": "monitoring", "name": "Monitoring", "role": "Prometheus metrics, Grafana dashboards, autoscaler decisions.",
      "aws": "CloudWatch + Application Auto Scaling", "runs_as": "Prometheus, Grafana, host autoscaler", "limits": "-"},
 ]

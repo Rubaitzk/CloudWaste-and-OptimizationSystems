@@ -37,7 +37,7 @@ SCENARIOS = {  # design planning numbers from Assignment 2 Table 10
     "normal": dict(vms=1500, tenants=30, users=32,  design=cm.DESIGN[1]),
     "peak":   dict(vms=5000, tenants=80, users=120, design=cm.DESIGN[2]),
 }
-CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.25, "nginx": 0.5, "postgres": 2.0, "redis": 0.5}   # keep in sync with docker-compose.yml
+CPU_LIMIT = {"api": 0.5, "worker": 0.5, "dashboard": 0.5, "nginx": 0.5, "postgres": 2.0, "redis": 0.5}   # keep in sync with docker-compose.yml
 MEM_LIMIT_GB = {"api": 0.5, "worker": 2.0, "dashboard": 2.0}
 API = os.getenv("API_URL", "http://localhost:8080")
 ADMIN = os.getenv("ADMIN_TOKEN", "change-this-admin-token")

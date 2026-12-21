@@ -52,7 +52,7 @@ export default function Architecture() {
     { c: "Load balancer", n: 1, lim: "-", aws: "Application Load Balancer", usd: 0.0225 * H730 + 2 * 0.008 * H730 },
     { c: "Ingestion API", n: apiN, lim: "0.5 vCPU / 0.5 GB", aws: "ECS tasks on m5.large", usd: (apiN * 0.5 / 6.8) * NODE },
     { c: "Analysis workers", n: wN, lim: "0.5 vCPU / 2 GB", aws: "ECS tasks on m5.large", usd: (wN * 2 / 6.8) * NODE },
-    { c: "Dashboard / web", n: 1, lim: "0.25 vCPU / 2 GB", aws: "ECS task on m5.large", usd: (2 / 6.8) * NODE },
+    { c: "Dashboard / web", n: 1, lim: "0.5 vCPU / 2 GB", aws: "ECS task on m5.large", usd: (2 / 6.8) * NODE },
     { c: "Database", n: 1, lim: "2 vCPU / 2 GB", aws: "RDS PostgreSQL db.m5.large Multi-AZ", usd: 0.356 * H730 },
     { c: "Queue", n: 1, lim: "0.5 vCPU / 256 MB", aws: "Amazon SQS (requests, ~free at this volume)", usd: 0 },
   ];
