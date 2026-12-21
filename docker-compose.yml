@@ -76,13 +76,32 @@ services:
 
   nginx:
     image: nginx:1.27-alpine
-    volumes: ["./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro", "./web/dist:/usr/share/nginx/html:ro"]   # web app build
-    ports: ["${API_PORT:-8080}:80"]
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/api-locations.conf:/etc/nginx/api-locations.conf:ro
+      - ./infra/nginx/web-location.conf:/etc/nginx/web-location.conf:ro
+      - ./infra/nginx/http-${HTTP_MODE:-redirect}.conf:/etc/nginx/http-mode.conf:ro
+      - certs:/etc/nginx/certs:ro
+      - ./web/dist:/usr/share/nginx/html:ro            # web app build
+    ports: ["${API_PORT:-8080}:80", "${TLS_PORT:-8443}:443"]
     extra_hosts: ["host.docker.internal:host-gateway"]          # control service on the host (python host/control/control.py)
-    depends_on: [api]
+    depends_on:
+      api: { condition: service_started }
+      certgen: { condition: service_completed_successfully }
     restart: always
     stop_grace_period: 10s
     deploy: { resources: { limits: { cpus: "0.5", memory: 128m } } }
+
+  certgen:                       # one-off: self-signed certificate for HTTPS on this machine (kept in a volume)
+    image: python:3.12-slim
+    volumes: [certs:/certs]
+    command:
+      - sh
+      - -c
+      - >
+        test -f /certs/server.crt || openssl req -x509 -newkey rsa:2048 -nodes -days 365
+        -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1
+        -keyout /certs/server.key -out /certs/server.crt
 
   dashboard:
     build: { context: ., dockerfile: services/dashboard/Dockerfile }
@@ -154,6 +173,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  certs:
   pgdata:
   prometheus_data:
   grafana_data:
