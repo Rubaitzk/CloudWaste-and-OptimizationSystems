@@ -1,61 +1,61 @@
 creating 100 tenants x 50 VMs, back-fill 6 h ...
 [     0s] phase peak: 5000 VMs, 120 users
-[   151s] phase idle: 0 VMs, 0 users
-ok=627 failed=0 availability=100.00%
+[   152s] phase idle: 0 VMs, 0 users
+ok=628 failed=0 availability=100.00%
 {
   "label": "scen_peak_auto_r3",
-  "generated_at": "20261220T190650Z",
+  "generated_at": "20261221T102027Z",
   "phases": "peak:150,idle:150",
   "tick_seconds": 5.0,
   "time_compression": "1 collector tick (5 min) = 5.0 s (60x)",
   "vms_per_tenant": 50,
   "tenants": 100,
   "vm_scale": 1.0,
-  "duration_s": 330.7,
+  "duration_s": 330.8,
   "max_vms": 5000,
   "max_users": 120,
-  "requests": 6962,
+  "requests": 6990,
   "errors": 0,
-  "samples": 150900,
-  "whatif_posts": 774,
-  "ingest_requests": 3018,
-  "ingest_p50_ms": 65.5,
-  "ingest_p95_ms": 143.4,
-  "ingest_p99_ms": 277.2,
-  "dashboard_api_p95_ms": 70.8,
-  "throughput_samples_per_s": 1509.0,
-  "throughput_req_per_s": 69.62,
-  "jobs": 975,
-  "job_avg_ms": 752.0,
-  "job_p95_ms": 1502.3,
+  "samples": 151450,
+  "whatif_posts": 777,
+  "ingest_requests": 3029,
+  "ingest_p50_ms": 64.0,
+  "ingest_p95_ms": 105.6,
+  "ingest_p99_ms": 237.4,
+  "dashboard_api_p95_ms": 44.3,
+  "throughput_samples_per_s": 1514.5,
+  "throughput_req_per_s": 69.9,
+  "jobs": 978,
+  "job_avg_ms": 591.0,
+  "job_p95_ms": 1095.3,
   "jobs_failed": 0,
-  "jobs_per_min": 176.87,
+  "jobs_per_min": 177.37,
   "measure": "main",
-  "cpu_cores_mean": 3.376,
-  "cpu_cores_peak": 6.279,
-  "api_cpu_pct_of_limit_mean": 37.4,
-  "api_cpu_pct_of_limit_peak": 76.2,
-  "mem_mb_mean": 1819,
-  "mem_mb_peak": 2091,
+  "cpu_cores_mean": 2.956,
+  "cpu_cores_peak": 4.685,
+  "api_cpu_pct_of_limit_mean": 31.2,
+  "api_cpu_pct_of_limit_peak": 46.7,
+  "mem_mb_mean": 2015,
+  "mem_mb_peak": 2207,
   "max_replicas": {
     "api": 2,
-    "worker": 8,
-    "dashboard": 1
+    "worker": 7,
+    "dashboard": 2
   },
   "mean_replicas": {
     "api": 2,
-    "worker": 4.8,
-    "dashboard": 1
+    "worker": 4.5,
+    "dashboard": 2
   },
-  "max_queue_length": 96,
+  "max_queue_length": 106,
   "queue_drain_s": 0.0,
-  "over_provisioning_ratio": 0.49,
-  "under_provisioned_time_pct": 95.0,
-  "est_nodes_mean": 2.0,
-  "est_aws_cost_usd_month": 2460.77,
-  "est_cost_per_vm": 0.492,
-  "cost_usd_run_estimate": 0.0161,
+  "over_provisioning_ratio": 0.59,
+  "under_provisioned_time_pct": 80.0,
+  "est_nodes_mean": 2.06,
+  "est_aws_cost_usd_month": 2465.1,
+  "est_cost_per_vm": 0.493,
+  "cost_usd_run_estimate": 0.0133,
   "note": "autoscaled (experiment mode x10), start api=2 worker=1",
-  "timeseries": "scen_peak_auto_r3_20261220T190650Z_timeseries.csv"
+  "timeseries": "scen_peak_auto_r3_20261221T102027Z_timeseries.csv"
 }
-wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\scen_peak_auto_r3_20261220T190650Z_timeseries.csv and scen_peak_auto_r3_20261220T190650Z_summary.json
+wrote D:\Hackathons\CloudWaste-and-OptimizationSystems\results\scen_peak_auto_r3_20261221T102027Z_timeseries.csv and scen_peak_auto_r3_20261221T102027Z_summary.json

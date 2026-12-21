@@ -22,7 +22,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments"))
-from dashboard_load import login  # noqa: E402
+from dashboard_load import login, pct  # noqa: E402
 
 
 def dash_mem_mb() -> float:
@@ -49,7 +49,7 @@ def main() -> int:
     time.sleep(15)
     base = dash_mem_mb()
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    rows = [{"sessions": 0, "dashboard_mem_mb": round(base, 1), "load_p50_s": "", "load_max_s": "", "failed": 0}]
+    rows = [{"sessions": 0, "dashboard_mem_mb": round(base, 1), "load_p50_s": "", "load_max_s": "", "load_p95_all_s": "", "failed": 0}]
     print(f"baseline {base:.1f} MB", flush=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel=a.channel or None, headless=True)
@@ -71,7 +71,8 @@ def main() -> int:
             loads += step_loads
             rows.append({"sessions": n, "dashboard_mem_mb": round(mem, 1),
                          "load_p50_s": round(statistics.median(step_loads), 2) if step_loads else "",
-                         "load_max_s": round(max(step_loads), 2) if step_loads else "", "failed": failed})
+                         "load_max_s": round(max(step_loads), 2) if step_loads else "",
+                         "load_p95_all_s": round(pct(loads, 0.95), 2) if loads else "", "failed": failed})
             print(rows[-1], flush=True)
         for ctx, _ in pages:
             ctx.close()

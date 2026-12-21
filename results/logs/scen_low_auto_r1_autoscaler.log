@@ -1,2 +1,3 @@
 autoscaler started mode=experiment x10 interval=10s events=D:\Hackathons\CloudWaste-and-OptimizationSystems\results\scaling_events.csv
-{"timestamp": "2026-12-20T18:07:07+00:00", "event": "start", "mode": "experiment x10", "reason": "policy=policy.yaml run=scen_low_auto_r1"}
+{"timestamp": "2026-12-21T09:21:35+00:00", "event": "start", "mode": "experiment x10", "reason": "policy=policy.yaml run=scen_low_auto_r1"}
+{"timestamp": "2026-12-21T09:21:35+00:00", "event": "node_model", "service": "nodes", "old": "", "new": 2, "mode": "experiment x10", "reason": "reserved task memory, 85 % of 8 GB per node"}

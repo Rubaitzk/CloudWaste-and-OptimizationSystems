@@ -1,0 +1,37 @@
+{
+  "at": "20261221T120238Z",
+  "history_days": 14,
+  "vms_per_tenant": 50,
+  "runs": [
+    {
+      "scenario": "low",
+      "vms": 350,
+      "tenants": 7,
+      "workers": 1,
+      "jobs_done": 7,
+      "jobs_failed": 0,
+      "seconds": 5.4,
+      "target_s": 300
+    },
+    {
+      "scenario": "normal",
+      "vms": 1500,
+      "tenants": 30,
+      "workers": 1,
+      "jobs_done": 30,
+      "jobs_failed": 0,
+      "seconds": 20.8,
+      "target_s": 900
+    },
+    {
+      "scenario": "peak",
+      "vms": 5000,
+      "tenants": 100,
+      "workers": 1,
+      "jobs_done": 100,
+      "jobs_failed": 0,
+      "seconds": 61.8,
+      "target_s": 1800
+    }
+  ]
+}
