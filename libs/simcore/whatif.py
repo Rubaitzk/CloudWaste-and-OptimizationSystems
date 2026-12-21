@@ -5,7 +5,7 @@ import math
 from datetime import timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .model import HOURS_PER_MONTH, observe
+from .model import HOURS_PER_MONTH, demand_series, time_grid
 
 
 def _zone(tz_name: str | None):
@@ -20,6 +20,15 @@ def is_off_hours(ts, tz_name: str | None = "UTC") -> bool:
         ts = ts.replace(tzinfo=timezone.utc)
     local = ts.astimezone(_zone(tz_name))
     return local.weekday() >= 5 or local.hour < 8 or local.hour >= 20
+
+
+def _utilisation(dcpu: float, dmem: float, vcpu: float, mem_gb: float) -> tuple[float, float, bool]:
+    """(cpu %, mem %, saturated) for one demand sample on a capacity; the same rounding as `model.observe`."""
+    cpu = 100.0 * dcpu / vcpu if vcpu > 0 else 100.0
+    cpu = 100.0 if cpu > 100.0 else (0.0 if cpu < 0.0 else cpu)
+    mem = 100.0 * dmem / mem_gb if mem_gb > 0 else 100.0
+    mem = 100.0 if mem > 100.0 else (1.0 if mem < 1.0 else mem)
+    return round(cpu, 2), round(mem, 2), (dcpu > vcpu or dmem > mem_gb)
 
 
 def percentile(values: list[float], q: float) -> float:
@@ -58,6 +67,8 @@ def simulate_whatif(
     off_total = off_busy = 0
     changed = 0
     vm_results = []
+    grid = time_grid(timestamps)
+    off_hours = [is_off_hours(ts, tz_name) for ts in timestamps] if scheduled_off else []
 
     for vm in models:
         cur = catalog[vm["instance_type"]]
@@ -66,6 +77,7 @@ def simulate_whatif(
         new = catalog[target]
         new_vcpu, new_mem = float(new["vcpu"]), float(new["mem_gb"])
         is_scheduled = vm["vm_id"] in scheduled_off
+        same_size = new_vcpu == cur_vcpu and new_mem == cur_mem
         is_changed = target != vm["instance_type"] or is_scheduled
         if is_changed:
             changed += 1
@@ -76,9 +88,8 @@ def simulate_whatif(
         vm_after_n = 0
         vm_before_util_sum = 0.0
 
-        for ts in timestamps:
-            off = is_off_hours(ts, tz_name) if is_scheduled else False
-            c_b, m_b, sat_b, dcpu, dmem = observe(vm, ts, cur_vcpu, cur_mem)
+        for i, (dcpu, dmem) in enumerate(demand_series(vm, grid)):
+            c_b, m_b, sat_b = _utilisation(dcpu, dmem, cur_vcpu, cur_mem)
             before_cpu.append(c_b)
             before_total += 1
             before_above += int(c_b > 85.0 or m_b > 85.0)
@@ -87,14 +98,16 @@ def simulate_whatif(
 
             if is_scheduled:
                 # Occupied in on-hours; stopped in off-hours. Off-hours demand is measured against current capacity.
-                off_cpu = 100.0 * dcpu / cur_vcpu if cur_vcpu else 100.0
-                if off:
+                if off_hours[i]:
                     off_total += 1
-                    off_busy += int(off_cpu >= 10.0)
+                    off_busy += int((100.0 * dcpu / cur_vcpu if cur_vcpu else 100.0) >= 10.0)
                     continue
                 on_samples += 1
 
-            c_a, m_a, sat_a, _, _ = observe(vm, ts, new_vcpu, new_mem)
+            if same_size:                                   # unchanged capacity: nothing new to work out
+                c_a, m_a, sat_a = c_b, m_b, sat_b
+            else:
+                c_a, m_a, sat_a = _utilisation(dcpu, dmem, new_vcpu, new_mem)
             after_cpu.append(c_a)
             after_total += 1
             after_above += int(c_a > 85.0 or m_a > 85.0)

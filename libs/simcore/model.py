@@ -91,6 +91,61 @@ def demand(vm: dict, ts: datetime) -> tuple[float, float]:
     return cpu_vcpu, mem_gb
 
 
+def time_grid(timestamps: list) -> list[tuple[bytes, float, bool]]:
+    """What the demand model needs to know about each timestamp, worked out once for the whole fleet."""
+    grid = []
+    for ts in timestamps:
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        u = ts.astimezone(timezone.utc)
+        grid.append((u.isoformat(timespec="seconds").encode(), u.hour + u.minute / 60.0 + u.second / 3600.0,
+                     u.weekday() >= 5))
+    return grid
+
+
+def demand_series(vm: dict, grid: list[tuple[bytes, float, bool]]) -> list[tuple[float, float]]:
+    """`demand(vm, ts)` for every timestamp of `time_grid`, several times faster.
+
+    Same hash inputs and the same formulas as `_shape_factor` and `demand` (tests/test_simcore_series.py checks
+    that the two give identical values); the constant part of each hashed string is built once per VM.
+    """
+    blake2b, from_bytes, sqrt, log, cos = hashlib.blake2b, int.from_bytes, math.sqrt, math.log, math.cos
+    scale, two_pi = float(1 << 64), 2.0 * math.pi
+    base = f"{int(vm.get('seed', 0))}|{vm['vm_id']}|".encode()
+    g1, g2 = b"u1|" + base, b"u2|" + base
+
+    def unit(data: bytes) -> float:
+        return from_bytes(blake2b(data, digest_size=8).digest(), "big") / scale
+
+    def gauss(key: bytes, sigma: float) -> float:       # `unit` written out: this is the hottest line of a what-if
+        u1 = from_bytes(blake2b(g1 + key, digest_size=8).digest(), "big") / scale
+        u2 = from_bytes(blake2b(g2 + key, digest_size=8).digest(), "big") / scale
+        return sqrt(-2.0 * log(u1 if u1 > 1e-12 else 1e-12)) * cos(two_pi * u2) * sigma
+
+    p = vm["profile"]
+    dev = vm.get("env") == "dev/test" and p != "steady"
+    need_cpu, need_mem = float(vm["need_cpu"]), float(vm["need_mem"])
+    out = []
+    for iso, h, weekend in grid:
+        if p == "steady":
+            f = 1.0 + gauss(iso + b"|steady", 0.05)
+        elif p == "bursty":
+            burst = unit(base + iso + b"|burst") < 0.04
+            f = 0.25 + ((1.8 + 1.4 * unit(base + iso + b"|burst-mag")) if burst else 0.0) + gauss(iso + b"|burst-noise", 0.03)
+        elif p == "diurnal":
+            f = 0.15 + 0.85 * max(0.0, math.sin((h - 6) / 12 * math.pi)) * (0.35 if weekend else 1.0)
+            f += gauss(iso + b"|diurnal-noise", 0.03)
+        else:
+            f = 0.04 + abs(gauss(iso + b"|idle-noise", 0.01))
+        if dev and (weekend or h < 8 or h >= 20):
+            f *= 0.05
+        if f < 0.0:
+            f = 0.0
+        cpu, mem = need_cpu * f, need_mem * (0.9 + 0.1 * f) + gauss(iso + b"|mem", 0.05)
+        out.append((cpu if cpu > 0.0 else 0.0, mem if mem > 0.0 else 0.0))
+    return out
+
+
 def observe(vm: dict, ts: datetime, vcpu: float, mem_gb: float) -> tuple[float, float, bool, float, float]:
     """Return (cpu_pct, mem_pct, saturated, demand_vcpu, demand_mem_gb) for a purchased capacity."""
     dcpu, dmem = demand(vm, ts)
