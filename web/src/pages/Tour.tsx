@@ -212,11 +212,11 @@ function CostChart({ t }: { t: Tk }) {
 /* ---------- static views ---------- */
 const SCORE: { target: string; result: string; v: Verdict; where: string }[] = [
   { target: "20 % saving at no more than 2 % risk", result: "S1 + S3 25.50 % at 0.48 % risk; S2 + S3 30.90 % at 0.61 %", v: "met", where: "saving" },
-  { target: "Under-provisioned less than 2 % of the time", result: "0.0 % in the ramp; one of three Peak runs reached 10 % (median 0.0 %)", v: "met", where: "scaling" },
+  { target: "Under-provisioned less than 2 % of the time", result: "0.0 % by the design definition, a weak test in short runs; a stricter count gives 65-90 % at Peak", v: "partly", where: "scaling" },
   { target: "Over-provisioning ratio 1.3 or lower", result: "1.00 in the ramp, 1.15 in the Peak runs", v: "met", where: "scaling" },
   { target: "Scale-out within 5 minutes", result: "3.6 s from breach to the new worker serving", v: "met", where: "scaling" },
   { target: "No failed requests while scaling in", result: "0 of 1,487 probe requests failed", v: "met", where: "scaling" },
-  { target: "Autoscaling at least 50 % cheaper than the static Peak layout", result: "77.8 % over a simulated weekday, against the design's 9-node Peak layout", v: "met", where: "scaling" },
+  { target: "Autoscaling at least 50 % cheaper than the static Peak layout", result: "55 % fewer nodes than the design's 9-node layout at Peak; no saving against the busiest layout reached", v: "partly", where: "scaling" },
   { target: "Ingestion lag under 2 minutes", result: "0.54 s (p95)", v: "met", where: "scaling" },
   { target: "What-if within 20 s (p95)", result: "19.1 s for 200 VMs and 14 days", v: "met", where: "saving" },
   { target: "Nightly analysis within 30 minutes at Peak", result: "62 s for 5,000 VMs on one worker", v: "met", where: "scaling" },
@@ -232,10 +232,11 @@ function Summary({ go }: { go: (id: string) => void }) {
   return (
     <div className="chapter chapter-summary">
       <div className="chapter-copy">
-        <h2 className="claim">All {SCORE.length} targets met on the test machine</h2>
+        <h2 className="claim">{count("met")} of {SCORE.length} targets fully met on the test machine</h2>
         <p className="lede">The targets set in Assignments 1 and 2, each with its measured result. The chapters explain how every one was measured.</p>
         <div className="chips">
           <Chip v="met">{count("met")} met</Chip>
+          <Chip v="partly">{count("partly")} partly met</Chip>
         </div>
         <p className="note">Labels: <M /> came from a run on the laptop. <E /> is priced from published AWS list prices. <S /> comes from the deterministic fleet simulator, because there are no real customers.</p>
       </div>
@@ -306,7 +307,7 @@ export default function Tour() {
       </header>
       <div className="statement tour-strip">
         <Figure label="Saved on the 40-VM fleet" value="25.5-30.9 %" tone="saving" sub="at 0.48-0.61 % performance risk" />
-        <Figure label="Under-provisioned" value="0.0 %" sub="of the time. Target: under 2 %" />
+        <Figure label="Under-provisioned" value="0.0 %" sub="by the design definition; a weak test in short runs" />
         <Figure label="Jobs lost when a worker died" value="0 of 12" sub="and 0 of 851 requests failed in an update" />
         <Figure label="Dashboard load, p95" value="2.52 s" sub="with 120 sessions. Target: under 3 s" />
       </div>
@@ -362,12 +363,12 @@ export default function Tour() {
           <Chapter claim="It adds workers when the queue grows and releases them afterwards"
             lede={<>One continuous run went Low, Normal, Peak, Normal, Low. The autoscaler followed the load with no failed requests while it scaled in. <M /></>}
             big="3.6 s" bigTone="saving" bigLabel="from a queue backlog to a new worker serving (target under 5 minutes)"
-            chips={<><Chip v="met">Under-provisioned 0.0 % (target 2 %)</Chip><Chip v="met">77.8 % cheaper than the static Peak layout</Chip></>}
+            chips={<><Chip v="partly">Under-provisioned 0.0 % (weak test)</Chip><Chip v="partly">At most 4 nodes at Peak (design: 9)</Chip></>}
             vizTitle="Low, Normal, Peak, Normal, Low" vizAside="Prometheus data" viz={<RampChart t={t} />}
             links={[{ label: "Control room", to: "/control-room" }, { label: "Grafana", href: "http://localhost:3000" }, { label: "Prometheus", href: "http://localhost:9090" }]}
             source="results/ramp_20261221T164729Z_timeseries.csv, results/scaling_events.csv, results/weekday_*_saving.json"
             more={<><p>The API and workers publish request, latency, queue and job-duration metrics. Prometheus collects them, Grafana draws them. Docker Desktop hides containers from cAdvisor, so a small exporter republishes <code>docker stats</code>. Every autoscaler decision is logged to <code>results/scaling_events.csv</code>.</p>
-              <p>In this run workers went from 1 to 2; in the separate Peak runs they reached 6 to 8 (limit 10). The 77.8 % compares the nodes used over a simulated weekday with the 9 nodes the design reserves for Peak; the measured Peak itself fitted on 2 nodes. Policy times are divided by 10 in experiment mode.</p></>} />
+              <p>In this run workers went from 1 to 2; in the separate Peak runs they reached 6 to 8 (limit 10). By the memory rule the Peak runs needed 2.5 nodes on average and 4 at most, against the 9 the design reserves. Policy times are divided by 10 in experiment mode.</p></>} />
         )}
 
         {tab === "cost" && (
